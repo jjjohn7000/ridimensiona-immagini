@@ -17,9 +17,6 @@ if not defined PY (
 echo [1/3] Installazione dei componenti necessari...
 %PY% -m pip install --upgrade pip pillow pillow-heif tkinterdnd2 pyinstaller
 if errorlevel 1 goto errore
-rem PyMuPDF senza le librerie aggiuntive che il programma non usa (eseguibile molto più leggero)
-%PY% -m pip install --upgrade --no-deps pymupdf
-if errorlevel 1 goto errore
 
 echo.
 echo [2/3] Creazione dell'eseguibile (richiede circa un minuto)...

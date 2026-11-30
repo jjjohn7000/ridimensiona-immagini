@@ -66,8 +66,6 @@ jobs:
         if: steps.check.outputs.nuova == 'si'
         run: |
           python -m pip install --upgrade pip pillow pillow-heif tkinterdnd2 pyinstaller
-          # PyMuPDF senza le librerie aggiuntive che il programma non usa
-          python -m pip install --upgrade --no-deps pymupdf
 
       - name: Crea l'eseguibile con PyInstaller
         if: steps.check.outputs.nuova == 'si'
@@ -77,7 +75,7 @@ jobs:
           $mb = [math]::Round((Get-Item dist\RidimensionaImmagini.exe).Length / 1MB, 1)
           Write-Host "Dimensione dell'eseguibile: $mb MB"
 
-      - name: Prova automatica dell'eseguibile (immagini, formati, PDF, trascinamento)
+      - name: Prova automatica dell'eseguibile (immagini, formati, trascinamento)
         if: steps.check.outputs.nuova == 'si'
         shell: pwsh
         run: |

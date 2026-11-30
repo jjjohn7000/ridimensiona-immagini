@@ -24,7 +24,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import webbrowser
-import zlib
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
@@ -35,15 +34,6 @@ try:
     HAS_DND = True
 except Exception:
     HAS_DND = False
-
-try:
-    import pymupdf  # compressione dei PDF
-except Exception:
-    try:
-        import fitz as pymupdf
-    except Exception:
-        pymupdf = None
-HAS_PDF = pymupdf is not None
 
 try:
     from pillow_heif import register_heif_opener
@@ -105,7 +95,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.9.10 beta"
+APP_VERSION = "0.9.11 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -118,7 +108,11 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.9.10 beta - 25 novembre 2026
+CHANGELOG = """## 0.9.11 beta - 1 dicembre 2026
+- Tolta la scheda "Comprimi PDF": il programma torna a occuparsi solo di immagini.
+- Programma più leggero e più rapido ad aprirsi, perché non contiene più la libreria per i PDF.
+
+## 0.9.10 beta - 25 novembre 2026
 - Il programma torna a essere creato come nelle versioni fino alla 0.9.7 (PyInstaller): non lascia più componenti sul disco tra un avvio e l'altro.
 - Al primo avvio viene eliminata la cartella dei componenti lasciata dalle versioni 0.9.8 e 0.9.9 (circa 170 MB in AppData\\Local\\RidimensionaImmagini).
 
@@ -442,7 +436,6 @@ SECTION_COLORS = {
     "pixel": "#8DB3DE",   # azzurro
     "peso": "#86C394",    # verde salvia
     "salva": "#E2AA78",   # pesca
-    "pdf": "#B39DDB",     # lilla
 }
 
 # --------------------------------------------------------------------------- formati
@@ -490,7 +483,7 @@ _ALIASES = {"MPO": "JPEG"}  # foto JPEG "multi-immagine" di alcune fotocamere
 
 # Righe che iniziano con "# " = titolo, "## " = sottotitolo, "- " = punto elenco, il resto = testo normale
 HELP_TEXT = """# A cosa serve
-Ridimensiona Immagini crea, a partire da un gruppo di immagini, delle nuove copie con le dimensioni (in pixel) o il peso (in KB o MB) che scegli tu. Con la scheda "Comprimi PDF" riduce anche il peso dei file PDF (vedi il punto 6). Gli originali non vengono mai modificati né sovrascritti.
+Ridimensiona Immagini crea, a partire da un gruppo di immagini, delle nuove copie con le dimensioni (in pixel) o il peso (in KB o MB) che scegli tu. Gli originali non vengono mai modificati né sovrascritti.
 
 # 1. Scegli la scheda: per immagine o per cartella
 In alto ci sono due schede. Il programma elabora soltanto le immagini della scheda aperta nel momento in cui premi "Ridimensiona".
@@ -571,39 +564,7 @@ Nel dubbio, usa JPEG.
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
-# 6. Comprimi PDF
-La scheda "Comprimi PDF" riduce il peso dei file PDF che contengono immagini: documenti d'identità fotografati o scansionati, pagine passate allo scanner, relazioni con foto. Spesso questi PDF pesano molti MB perché le immagini al loro interno hanno una risoluzione molto più alta del necessario.
-Il programma riduce e ricomprime soltanto le immagini contenute nel PDF. Il testo vero, i link, i segnalibri e la grafica restano intatti, e il testo che si poteva selezionare resta selezionabile.
-- Aggiungi i PDF con "Aggiungi PDF..." oppure trascinandoli nell'elenco (anche un'intera cartella).
-- Sotto l'elenco vengono indicati il peso complessivo e quanta parte è occupata dalle immagini. Se le immagini sono una piccola parte del peso, la compressione servirà poco: il peso dipende da testo, caratteri o grafica.
-Quando questa scheda è aperta, al posto delle sezioni per le immagini compaiono quelle per i PDF.
-
-## Tipo di documento
-- Documento d'identità o foto (a colori): 200 dpi, colori mantenuti. Adatto a carte d'identità, patenti, passaporti, tessere e foto. Di solito un documento fotografato col telefono passa da alcuni MB a poche centinaia di KB, restando ben leggibile.
-- Documento di testo scansionato (scala di grigi): 200 dpi, senza colori. Adatto a lettere, contratti, moduli e ricevute.
-- Solo testo, bianco e nero (file minimi): ogni punto diventa bianco o nero. Il testo resta nitidissimo e i file diventano piccolissimi, ma foto, timbri colorati e documenti d'identità diventano scuri o illeggibili: usalo solo per pagine di testo nero su fondo chiaro.
-- Personalizzato: scegli liberamente colori, risoluzione e qualità. Diventa "Personalizzato" automaticamente se modifichi uno di questi valori.
-
-## Risoluzione e qualità
-- Risoluzione (dpi, punti per pollice): quanto sono dettagliate le immagini sulla pagina. 300 dpi = stampa di qualità; 200 dpi = ottimo per documenti; 150 dpi = buono a schermo e per la stampa d'ufficio; 100 dpi o meno = solo per leggere a schermo. Le immagini che hanno già una risoluzione più bassa non vengono ingrandite.
-- Qualità: compressione JPEG delle immagini a colori o in scala di grigi, da 1 a 100. Tra 65 e 80 si ottiene un buon compromesso. Non si usa in bianco e nero.
-
-## Peso massimo per ogni PDF
-Indica quanti MB al massimo deve pesare ciascun PDF (es. 2 MB per un portale che accetta solo file piccoli). Il programma prova da solo risoluzioni e qualità, da 300 fino a 50 dpi, e sceglie la migliore che rispetta il limite, mantenendo l'impostazione dei colori scelta.
-- Se il limite non si può raggiungere (per esempio perché il peso dipende soprattutto dal testo o dalla grafica), il PDF viene comunque salvato nella versione più leggera ottenuta e al termine compare un avviso.
-- Per i documenti di solo testo, il bianco e nero rispetta limiti molto bassi restando nitido; a colori, con limiti molto bassi, il testo può diventare sfocato.
-
-## Altre opzioni
-- Rimuovi metadati e miniature: elimina dal PDF informazioni come autore, programma usato, date e anteprime delle pagine. Consigliato per i documenti personali.
-- Cartella e suffisso: i PDF compressi vengono salvati accanto agli originali, con "_compresso" aggiunto al nome (es. "carta_identita.pdf" diventa "carta_identita_compresso.pdf"), oppure nella cartella indicata. L'originale non viene mai modificato.
-
-## Da sapere
-- I PDF protetti da password non possono essere elaborati: il programma li segnala.
-- Se un PDF contiene una firma digitale, nella versione compressa la firma non è più valida: il programma avvisa. Se la firma è necessaria, invia il PDF originale.
-- Se un PDF è già compresso al meglio, viene salvata una copia identica e compare un avviso.
-- Tutto avviene sul tuo computer: i documenti non vengono inviati da nessuna parte.
-
-# 7. Aggiornamenti e novità
+# 6. Aggiornamenti e novità
 All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il lavoro, se è disponibile una versione più recente. Se c'è, mostra una finestra con le novità e tre scelte:
 - Aggiorna ora: il programma scarica la nuova versione nella stessa cartella in cui si trova (anche sul Desktop o su una chiavetta), controlla che il file sia integro, poi si chiude, sostituisce il vecchio file con il nuovo e si riapre da solo, confermando l'aggiornamento. Non viene installato nulla: è solo il file del programma che viene sostituito.
 - Salta questa versione: non verrà più proposta all'avvio (resta disponibile con "Controlla aggiornamenti").
@@ -719,8 +680,6 @@ def friendly_error(e):
     from PIL import UnidentifiedImageError
     if isinstance(e, UnidentifiedImageError):
         return "file danneggiato o non riconosciuto come immagine"
-    if HAS_PDF and isinstance(e, getattr(pymupdf, "FileDataError", ())):
-        return "file PDF danneggiato o non valido"
     if isinstance(e, FileNotFoundError):
         return "file o cartella non trovati"
     if isinstance(e, PermissionError):
@@ -1160,237 +1119,6 @@ def process_all(jobs, s, report=lambda kind, val: None):
     return written, errors, info, min(q for _, q in levels)
 
 
-# --------------------------------------------------------------------------- PDF
-
-# Tipi di documento proposti: (risoluzione in dpi, qualità JPEG, colori)
-PDF_PRESETS = [
-    ("Documento d'identità o foto (a colori)", 200, 75, "color"),
-    ("Documento di testo scansionato (scala di grigi)", 200, 70, "gray"),
-    ("Solo testo, bianco e nero (file minimi)", 200, 70, "bw"),
-    ("Personalizzato", None, None, None),
-]
-PDF_COLORS = [("A colori", "color"), ("Scala di grigi", "gray"), ("Bianco e nero", "bw")]
-# Livelli provati per il peso massimo, dal migliore al più leggero: (dpi, qualità)
-PDF_LEVELS = [(300, 85), (250, 82), (200, 80), (200, 72), (175, 70), (150, 70), (150, 62), (125, 60),
-              (110, 55), (100, 50), (90, 45), (80, 42), (72, 40), (60, 40), (50, 40)]
-
-
-def pdf_analyze(path):
-    """Informazioni rapide su un PDF: pagine, peso, quota occupata dalle immagini, protezione, firma."""
-    info = {"size": os.path.getsize(path), "pages": 0, "images": 0, "encrypted": False, "signed": False}
-    doc = pymupdf.open(path)
-    try:
-        if doc.needs_pass:
-            info["encrypted"] = True
-            return info
-        info["pages"] = doc.page_count
-        try:
-            info["signed"] = doc.get_sigflags() > 0
-        except Exception:
-            pass
-        seen = set()
-        for page in doc:
-            for img in page.get_images(full=True):
-                xref = img[0]
-                if xref in seen:
-                    continue
-                seen.add(xref)
-                try:
-                    info["images"] += len(doc.xref_stream_raw(xref))
-                    smask = img[1]
-                    if smask and smask not in seen:
-                        seen.add(smask)
-                        info["images"] += len(doc.xref_stream_raw(smask))
-                except Exception:
-                    pass
-    finally:
-        doc.close()
-    return info
-
-
-def _otsu(img):
-    """Soglia automatica per il bianco e nero (metodo di Otsu)."""
-    hist = img.histogram()[:256]
-    total = sum(hist)
-    sum_all = sum(i * h for i, h in enumerate(hist))
-    w_b = sum_b = 0
-    best, thr = -1.0, 128
-    for t in range(256):
-        w_b += hist[t]
-        if w_b == 0:
-            continue
-        w_f = total - w_b
-        if w_f == 0:
-            break
-        sum_b += t * hist[t]
-        m_b, m_f = sum_b / w_b, (sum_all - sum_b) / w_f
-        between = w_b * w_f * (m_b - m_f) ** 2
-        if between > best:
-            best, thr = between, t
-    return thr
-
-
-def _image_placements(doc):
-    """Per ogni immagine (xref): area massima occupata sulla pagina, in pollici quadrati."""
-    areas = {}
-    for page in doc:
-        try:
-            infos = page.get_image_info(xrefs=True)
-        except Exception:
-            infos = []
-        for inf in infos:
-            xref = inf.get("xref", 0)
-            if xref <= 0:
-                continue
-            x0, y0, x1, y1 = inf["bbox"]
-            area = abs(x1 - x0) * abs(y1 - y0) / (72.0 * 72.0)
-            areas[xref] = max(areas.get(xref, 0.0), area)
-    return areas
-
-
-def _recompress_image(doc, xref, area_in2, dpi, quality, color):
-    """Ricomprime un'immagine del PDF. Restituisce True se è stata sostituita."""
-    if doc.xref_get_key(xref, "Subtype")[1] != "/Image":
-        return False
-    if doc.xref_get_key(xref, "ImageMask")[1] == "true":
-        return False  # maschere a 1 bit: già leggerissime
-    try:
-        bpc = int(doc.xref_get_key(xref, "BitsPerComponent")[1])
-    except ValueError:
-        bpc = 8
-    raw_len = len(doc.xref_stream_raw(xref))
-    pix = pymupdf.Pixmap(doc, xref)
-    if bpc == 1 and color != "bw":
-        return False  # già in bianco e nero: non conviene toccarla
-    if pix.alpha:
-        pix = pymupdf.Pixmap(pix, 0)
-    if pix.colorspace is None or pix.colorspace.n not in (1, 3):
-        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
-    img = Image.frombytes("L" if pix.n == 1 else "RGB", (pix.width, pix.height), pix.samples)
-    pix = None
-
-    # risoluzione effettiva sulla pagina e riduzione se supera quella richiesta
-    if area_in2 > 0:
-        eff_dpi = math.sqrt(img.width * img.height / area_in2)
-        if eff_dpi > dpi * 1.05:
-            r = dpi / eff_dpi
-            img = img.resize((max(1, round(img.width * r)), max(1, round(img.height * r))), LANCZOS)
-
-    if color in ("gray", "bw") and img.mode != "L":
-        img = img.convert("L")
-    if color == "bw":
-        thr = _otsu(img)
-        img = img.point(lambda v: 255 if v > thr else 0).convert("1")
-        data = zlib.compress(img.tobytes(), 9)
-        keys = {"Filter": "/FlateDecode", "ColorSpace": "/DeviceGray", "BitsPerComponent": "1"}
-    else:
-        buf = io.BytesIO()
-        img.save(buf, "JPEG", quality=quality, optimize=True, progressive=True)
-        data = buf.getvalue()
-        keys = {"Filter": "/DCTDecode", "ColorSpace": "/DeviceGray" if img.mode == "L" else "/DeviceRGB",
-                "BitsPerComponent": "8"}
-
-    if len(data) >= raw_len and color == "color":
-        return False  # la versione nuova non è più leggera: si tiene l'originale
-    doc.update_stream(xref, data, compress=False)
-    doc.xref_set_key(xref, "Width", str(img.width))
-    doc.xref_set_key(xref, "Height", str(img.height))
-    for k, v in keys.items():
-        doc.xref_set_key(xref, k, v)
-    for k in ("DecodeParms", "Decode", "Intent"):
-        doc.xref_set_key(xref, k, "null")
-    return True
-
-
-def pdf_compress_bytes(path, dpi, quality, color, clean_meta):
-    """Comprime un PDF e restituisce i byte del nuovo file."""
-    doc = pymupdf.open(path)
-    try:
-        if doc.needs_pass:
-            raise RuntimeError("il PDF è protetto da password")
-        for xref, area in _image_placements(doc).items():
-            try:
-                _recompress_image(doc, xref, area, dpi, quality, color)
-            except Exception:
-                pass  # un'immagine che non si riesce a decodificare resta com'era
-        if clean_meta:
-            try:
-                doc.set_metadata({})
-                doc.del_xml_metadata()
-            except Exception:
-                pass
-            for page in doc:
-                try:
-                    doc.xref_set_key(page.xref, "Thumb", "null")
-                except Exception:
-                    pass
-        try:
-            return doc.tobytes(garbage=4, deflate=True, use_objstms=1)
-        except TypeError:  # versioni meno recenti di PyMuPDF
-            return doc.tobytes(garbage=4, deflate=True)
-    finally:
-        doc.close()
-
-
-def process_pdfs(jobs, s, report=lambda kind, val: None):
-    """
-    Comprime i PDF. jobs: elenco di (pdf, cartella di destinazione).
-    s: dpi, quality, color, target (bool), target_bytes, clean_meta, suffix.
-    Restituisce (PDF salvati, errori, riepilogo, avvisi).
-    """
-    errors, warnings = [], []
-    used = set()
-    n = len(jobs)
-    before = after = written = 0
-    report("max", n)
-    for i, (path, out_dir) in enumerate(jobs, 1):
-        name = os.path.basename(path)
-        report("status", "Compressione PDF %d di %d: %s" % (i, n, name))
-        try:
-            info = pdf_analyze(path)
-            if info["encrypted"]:
-                raise RuntimeError("il PDF è protetto da password")
-            if s["target"]:
-                limit = s["target_bytes"]
-                memo = {}
-
-                def fits(idx, path=path, memo=memo):
-                    if idx not in memo:
-                        dpi, q = PDF_LEVELS[idx]
-                        memo[idx] = pdf_compress_bytes(path, dpi, q, s["color"], s["clean_meta"])
-                    return len(memo[idx]) <= limit
-
-                best = find_best(fits, 2, len(PDF_LEVELS) - 1)
-                if best is None:
-                    data = min(memo.values(), key=len)
-                    warnings.append("%s: non si è potuto scendere sotto %s, ottenuti %s (il peso dipende "
-                                    "soprattutto da testo o grafica, non dalle immagini)"
-                                    % (name, fmt_size(limit), fmt_size(len(data))))
-                else:
-                    data = memo[best]
-            else:
-                data = pdf_compress_bytes(path, s["dpi"], s["quality"], s["color"], s["clean_meta"])
-            if len(data) >= info["size"]:
-                with open(path, "rb") as fh:
-                    data = fh.read()
-                warnings.append("%s: era già compresso al meglio, salvata una copia identica" % name)
-            if info["signed"]:
-                warnings.append("%s: conteneva una firma digitale, che nel file compresso non è più valida" % name)
-            write_file(output_path(path, out_dir, s["suffix"], ".pdf", used), data)
-            before += info["size"]
-            after += len(data)
-            written += 1
-            report("out", out_dir)
-        except Exception as e:
-            errors.append("%s: %s" % (name, friendly_error(e)))
-        report("progress", i)
-    summary = ""
-    if written:
-        pct = math.floor(100 * (1 - after / before)) if before else 0
-        summary = "da %s a %s, %d%% in meno" % (fmt_size(before), fmt_size(after), max(0, min(99, pct)))
-    return written, errors, summary, warnings
-
-
 # --- ricerca delle immagini
 
 def is_image(path):
@@ -1444,8 +1172,6 @@ class App:
         m_file = tk.Menu(menubar, tearoff=0)
         m_file.add_command(label="Aggiungi immagini...", command=lambda: (self.nb.select(0), self.add_files()))
         m_file.add_command(label="Scegli una cartella...", command=lambda: (self.nb.select(1), self.browse_folder()))
-        if HAS_PDF:
-            m_file.add_command(label="Aggiungi PDF...", command=lambda: (self.nb.select(2), self.add_pdf_dialog()))
         m_file.add_separator()
         m_file.add_command(label="Esci", command=root.destroy)
         menubar.add_cascade(label="File", menu=m_file)
@@ -1514,38 +1240,7 @@ class App:
         ttk.Label(t2, textvariable=self.folder_info, style="Summary.TLabel").grid(row=4, column=0, columnspan=2,
                                                                                   sticky="w", pady=(10, 0))
 
-        # scheda 3: comprimi PDF
-        self.pdf_files = []
-        self.pdf_info = {}
-        if HAS_PDF:
-            t3 = ttk.Frame(self.nb, padding=10)
-            self.nb.add(t3, text="Comprimi PDF")
-            hint3 = "trascinali qui o usa i pulsanti" if HAS_DND else "usa i pulsanti a destra"
-            ttk.Label(t3, text="PDF da comprimere (%s):" % hint3).grid(row=0, column=0, columnspan=2, sticky="w")
-            pf = ttk.Frame(t3)
-            pf.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
-            self.pdf_list = tk.Listbox(pf, width=72, height=7, selectmode=tk.EXTENDED, activestyle="none")
-            psy = ttk.Scrollbar(pf, orient="vertical", command=self.pdf_list.yview)
-            psx = ttk.Scrollbar(pf, orient="horizontal", command=self.pdf_list.xview)
-            self.pdf_list.configure(yscrollcommand=psy.set, xscrollcommand=psx.set)
-            self.pdf_list.grid(row=0, column=0, sticky="nsew")
-            psy.grid(row=0, column=1, sticky="ns")
-            psx.grid(row=1, column=0, sticky="ew")
-            self.pdf_list.bind("<Delete>", lambda e: self.remove_pdfs())
-            pbf = ttk.Frame(t3)
-            pbf.grid(row=1, column=1, sticky="n", padx=(10, 0), pady=(4, 0))
-            for text, cmd in (("Aggiungi PDF...", self.add_pdf_dialog),
-                              ("Rimuovi selezionati", self.remove_pdfs),
-                              ("Svuota elenco", self.clear_pdfs)):
-                ttk.Button(pbf, text=text, width=20, command=cmd).pack(pady=2, fill="x")
-            self.pdf_summary = tk.StringVar(value="Nessun PDF nell'elenco.")
-            ttk.Label(t3, textvariable=self.pdf_summary, style="Summary.TLabel", wraplength=740,
-                      justify="left").grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
-
         if HAS_DND:
-            if HAS_PDF:
-                self.pdf_list.drop_target_register(DND_FILES)
-                self.pdf_list.dnd_bind("<<Drop>>", lambda e: self.add_pdfs(root.tk.splitlist(e.data)))
             self.listbox.drop_target_register(DND_FILES)
             self.listbox.dnd_bind("<<Drop>>", lambda e: self.add_paths(root.tk.splitlist(e.data)))
             for w in (t2, self.ent_folder):
@@ -1652,80 +1347,6 @@ class App:
         ttk.Entry(go, textvariable=self.suffix, width=20).grid(row=3, column=1, sticky="w")
         ttk.Label(go, text="(aggiunto al nome delle nuove immagini, può restare vuoto)", foreground="#555").grid(
             row=3, column=2, columnspan=4, sticky="w", **pad)
-
-        # --- opzioni PDF (visibili solo nella scheda "Comprimi PDF")
-        self.image_sections = [gp.master, gw.master, go.master]
-        self.pdf_sections = []
-        if HAS_PDF:
-            gc = self.make_section(1, "Compressione PDF", "pdf")
-            gci = ttk.Frame(gc)
-            gci.pack(anchor="w")
-            self.pdf_preset = tk.StringVar(value=PDF_PRESETS[0][0])
-            ttk.Label(gci, text="Tipo di documento:").grid(row=0, column=0, sticky="w", **pad)
-            cbp = ttk.Combobox(gci, textvariable=self.pdf_preset, values=[x[0] for x in PDF_PRESETS],
-                               state="readonly", width=46)
-            cbp.grid(row=0, column=1, columnspan=2, sticky="w")
-            cbp.bind("<<ComboboxSelected>>", lambda e: self.apply_pdf_preset())
-
-            self.pdf_color = tk.StringVar(value=PDF_COLORS[0][0])
-            ttk.Label(gci, text="Colori:").grid(row=1, column=0, sticky="w", **pad)
-            cbc = ttk.Combobox(gci, textvariable=self.pdf_color, values=[c[0] for c in PDF_COLORS],
-                               state="readonly", width=16)
-            cbc.grid(row=1, column=1, sticky="w")
-            cbc.bind("<<ComboboxSelected>>", lambda e: self.pdf_custom())
-            rq = ttk.Frame(gci)
-            rq.grid(row=1, column=2, sticky="w")
-            self.pdf_dpi = tk.IntVar(value=200)
-            self.lbl_pdf_dpi = ttk.Label(rq, text="Risoluzione:")
-            self.lbl_pdf_dpi.pack(side="left", padx=(16, 4))
-            self.spin_pdf_dpi = ttk.Spinbox(rq, from_=50, to=600, increment=25, textvariable=self.pdf_dpi,
-                                            width=6, command=self.pdf_custom)
-            self.spin_pdf_dpi.pack(side="left")
-            ttk.Label(rq, text="dpi").pack(side="left", padx=(4, 0))
-            self.pdf_quality = tk.IntVar(value=75)
-            self.lbl_pdf_q = ttk.Label(rq, text="Qualità:")
-            self.lbl_pdf_q.pack(side="left", padx=(20, 4))
-            self.spin_pdf_q = ttk.Spinbox(rq, from_=1, to=100, textvariable=self.pdf_quality, width=5,
-                                          command=self.pdf_custom)
-            self.spin_pdf_q.pack(side="left")
-            for w in (self.spin_pdf_dpi, self.spin_pdf_q):
-                w.bind("<KeyRelease>", lambda e: self.pdf_custom())
-
-            self.pdf_target = tk.BooleanVar(value=False)
-            ttk.Checkbutton(gci, text="Peso massimo per ogni PDF:", variable=self.pdf_target,
-                            command=self.update_pdf_state).grid(row=2, column=0, columnspan=2, sticky="w", **pad)
-            self.pdf_target_mb = tk.StringVar(value="2")
-            rm = ttk.Frame(gci)
-            rm.grid(row=2, column=2, sticky="w")
-            self.spin_pdf_mb = ttk.Spinbox(rm, from_=0.1, to=10000, increment=0.5,
-                                           textvariable=self.pdf_target_mb, width=6)
-            self.spin_pdf_mb.pack(side="left", padx=(16, 0))
-            ttk.Label(rm, text="MB  (risoluzione e qualità scelte in automatico)").pack(side="left", padx=(4, 0))
-            self.pdf_clean = tk.BooleanVar(value=True)
-            ttk.Checkbutton(gci, text="Rimuovi metadati e miniature (consigliato per i documenti personali)",
-                            variable=self.pdf_clean).grid(row=3, column=0, columnspan=3, sticky="w", **pad)
-            self.pdf_hint = tk.StringVar()
-            ttk.Label(gc, textvariable=self.pdf_hint, foreground="#555", wraplength=760, justify="left").pack(
-                anchor="w", padx=10, pady=(0, 8))
-
-            gs2 = self.make_section(2, "Salvataggio PDF", "salva")
-            self.pdf_out = tk.StringVar()
-            ttk.Label(gs2, text="Cartella:").grid(row=0, column=0, sticky="w", **pad)
-            of2 = ttk.Frame(gs2)
-            of2.grid(row=0, column=1, sticky="w")
-            ttk.Entry(of2, textvariable=self.pdf_out, width=62).pack(side="left")
-            ttk.Button(of2, text="Sfoglia...", command=self.browse_pdf_out).pack(side="left", padx=10)
-            ttk.Label(gs2, text="Se vuota, i PDF compressi vengono salvati accanto agli originali.",
-                      foreground="#555").grid(row=1, column=1, sticky="w")
-            self.pdf_suffix = tk.StringVar(value="_compresso")
-            ttk.Label(gs2, text="Suffisso:").grid(row=2, column=0, sticky="w", **pad)
-            sf2 = ttk.Frame(gs2)
-            sf2.grid(row=2, column=1, sticky="w", pady=(0, 6))
-            ttk.Entry(sf2, textvariable=self.pdf_suffix, width=20).pack(side="left")
-            ttk.Label(sf2, text="(aggiunto al nome dei nuovi PDF; l'originale non viene mai modificato)",
-                      foreground="#555").pack(side="left", padx=10)
-            self.pdf_sections = [gc.master, gs2.master]
-            self.apply_pdf_preset()
 
         # --- avanzamento e comandi
         self.progress = ttk.Progressbar(root, mode="determinate")
@@ -1972,8 +1593,7 @@ class App:
         body.pack()
         ttk.Label(body, text=APP_NAME, font=("Segoe UI", 15, "bold")).pack()
         ttk.Label(body, text="Versione %s" % APP_VERSION).pack(pady=(2, 12))
-        ttk.Label(body, text="Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso,\n"
-                             "e compressione di file PDF.",
+        ttk.Label(body, text="Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso.",
                   justify="center").pack()
         ttk.Separator(body).pack(fill="x", pady=12)
         ttk.Label(body, text=AUTHOR_NAME, font=("Segoe UI", 10, "bold")).pack()
@@ -2006,9 +1626,6 @@ class App:
     def by_folder(self):
         return self.tab_index() == 1
 
-    def is_pdf_tab(self):
-        return HAS_PDF and self.tab_index() == 2
-
     def update_summary_hint(self):
         """Ricorda il peso attuale accanto al campo del peso totale."""
         n, size = self.stats[1 if self.by_folder() else 0]
@@ -2018,20 +1635,6 @@ class App:
             self.mb_hint.set("MB  (somma di tutte le nuove immagini)")
 
     def on_tab_changed(self):
-        pdf = self.is_pdf_tab()
-        for f in self.image_sections:
-            if pdf:
-                f.grid_remove()
-            else:
-                f.grid()
-        for f in self.pdf_sections:
-            if pdf:
-                f.grid()
-            else:
-                f.grid_remove()
-        self.btn_start.configure(text="Comprimi PDF" if pdf else "Ridimensiona")
-        if pdf:
-            return
         self.update_summary_hint()
         if self.by_folder():
             self.out_hint.set("Se vuota, viene creata la cartella '<nome cartella>_ridimensionate' "
@@ -2039,121 +1642,6 @@ class App:
         else:
             self.out_hint.set("Se vuota, le immagini vanno nella sottocartella 'ridimensionate' "
                               "accanto alle immagini originali.")
-
-    # --- scheda "Comprimi PDF"
-    def add_pdfs(self, paths):
-        for p in paths:
-            if os.path.isdir(p):
-                found = [os.path.join(p, f) for f in sorted(os.listdir(p), key=str.lower) if f.lower().endswith(".pdf")]
-            elif p.lower().endswith(".pdf"):
-                found = [p]
-            else:
-                found = []
-            for f in found:
-                f = os.path.normpath(f)
-                if f not in self.pdf_files and os.path.isfile(f):
-                    self.pdf_files.append(f)
-                    self.pdf_list.insert("end", f)
-                    try:
-                        self.pdf_info[f] = pdf_analyze(f)
-                    except Exception:
-                        self.pdf_info[f] = None
-        self.update_pdf_summary()
-
-    def add_pdf_dialog(self):
-        names = filedialog.askopenfilenames(title="Scegli i PDF", filetypes=[("PDF", "*.pdf"), ("Tutti i file", "*.*")])
-        self.add_pdfs(names)
-
-    def remove_pdfs(self):
-        for i in reversed(self.pdf_list.curselection()):
-            self.pdf_list.delete(i)
-            del self.pdf_files[i]
-        self.update_pdf_summary()
-
-    def clear_pdfs(self):
-        self.pdf_list.delete(0, "end")
-        self.pdf_files.clear()
-        self.update_pdf_summary()
-
-    def update_pdf_summary(self):
-        n = len(self.pdf_files)
-        if n == 0:
-            self.pdf_summary.set("Nessun PDF nell'elenco.")
-            return
-        infos = [self.pdf_info.get(f) for f in self.pdf_files]
-        size = sum(i["size"] if i else os.path.getsize(f) for f, i in zip(self.pdf_files, infos) if os.path.exists(f))
-        readable = [i for i in infos if i and not i["encrypted"]]
-        img = sum(i["images"] for i in readable)
-        img_base = sum(i["size"] for i in readable)
-        parts = ["1 PDF nell'elenco" if n == 1 else "%d PDF nell'elenco" % n,
-                 "peso complessivo attuale: %s" % fmt_size(size)]
-        if img_base:
-            parts.append("immagini: %d%% del peso" % round(100 * img / img_base))
-        text = "  ·  ".join(parts)
-        notes = []
-        bad = sum(1 for i in infos if i is None)
-        enc = sum(1 for i in infos if i and i["encrypted"])
-        sig = sum(1 for i in infos if i and i["signed"])
-        if enc:
-            notes.append("%d protett%s da password (non elaborabil%s)" % (enc, "o" if enc == 1 else "i", "e" if enc == 1 else "i"))
-        if sig:
-            notes.append("%d con firma digitale" % sig)
-        if bad:
-            notes.append("%d non leggibil%s" % (bad, "e" if bad == 1 else "i"))
-        if notes:
-            text += "\nAttenzione: " + "; ".join(notes) + "."
-        if img_base and img / img_base < 0.5:
-            text += "\nLe immagini occupano meno della metà del peso: la compressione potrà ridurlo solo in parte."
-        self.pdf_summary.set(text)
-
-    def browse_pdf_out(self):
-        d = filedialog.askdirectory(title="Cartella in cui salvare i PDF compressi")
-        if d:
-            self.pdf_out.set(os.path.normpath(d))
-
-    def pdf_color_code(self):
-        return next(c[1] for c in PDF_COLORS if c[0] == self.pdf_color.get())
-
-    def apply_pdf_preset(self):
-        for label, dpi, q, color in PDF_PRESETS:
-            if label == self.pdf_preset.get() and dpi:
-                self.pdf_dpi.set(dpi)
-                self.pdf_quality.set(q)
-                self.pdf_color.set(next(c[0] for c in PDF_COLORS if c[1] == color))
-        self.update_pdf_state()
-
-    def pdf_custom(self):
-        """Se colori, risoluzione o qualità non corrispondono più a un tipo di documento, diventa "Personalizzato"."""
-        try:
-            dpi, q = int(self.pdf_dpi.get()), int(self.pdf_quality.get())
-        except (tk.TclError, ValueError):
-            dpi = q = None
-        color = self.pdf_color_code()
-        self.pdf_preset.set(next((x[0] for x in PDF_PRESETS if x[1] == dpi and x[2] == q and x[3] == color),
-                                 PDF_PRESETS[-1][0]))
-        self.update_pdf_state()
-
-    def update_pdf_state(self):
-        target = self.pdf_target.get()
-        color = self.pdf_color_code()
-        self.spin_pdf_mb.configure(state="normal" if target else "disabled")
-        for w in (self.lbl_pdf_dpi, self.spin_pdf_dpi):
-            w.configure(state="disabled" if target else "normal")
-        for w in (self.lbl_pdf_q, self.spin_pdf_q):
-            w.configure(state="disabled" if target or color == "bw" else "normal")
-        hints = {
-            PDF_PRESETS[0][0]: "Adatto a carte d'identità, patenti, passaporti e foto di documenti: "
-                               "mantiene i colori e una buona leggibilità.",
-            PDF_PRESETS[1][0]: "Adatto a lettere, contratti e moduli scansionati: elimina il colore, spesso inutile, "
-                               "e riduce molto il peso.",
-            PDF_PRESETS[2][0]: "Solo per pagine di testo nero su fondo chiaro: file minimi e testo nitido. Non adatto "
-                               "a foto e documenti d'identità, che diventerebbero scuri o illeggibili.",
-            PDF_PRESETS[3][0]: "Imposta liberamente colori, risoluzione e qualità.",
-        }
-        hint = hints.get(self.pdf_preset.get(), "")
-        if target:
-            hint += " Con il peso massimo, risoluzione e qualità vengono scelte in automatico (da 300 a 50 dpi)."
-        self.pdf_hint.set(hint)
 
     # --- scheda "per immagine"
     def update_files_info(self):
@@ -2353,9 +1841,6 @@ class App:
     def start(self):
         if self.running:
             return
-        if self.is_pdf_tab():
-            return self.start_pdf()
-        self.run_kind = "img"
         try:
             tw, th = int(self.width.get()), int(self.height.get())
             max_kb, quality = int(self.max_kb.get()), int(self.quality.get())
@@ -2396,41 +1881,6 @@ class App:
         threading.Thread(target=self.worker, args=(jobs, settings), daemon=True).start()
         self.root.after(100, self.poll)
 
-    def start_pdf(self):
-        if not self.pdf_files:
-            messagebox.showinfo(APP_NAME, "Aggiungi almeno un PDF all'elenco.")
-            return
-        try:
-            dpi, quality = int(self.pdf_dpi.get()), int(self.pdf_quality.get())
-            target_mb = float(self.pdf_target_mb.get().strip().replace(",", "."))
-        except (tk.TclError, ValueError):
-            messagebox.showwarning(APP_NAME, "Controlla i valori numerici inseriti.")
-            return
-        if not 30 <= dpi <= 1200 or not 1 <= quality <= 100 or target_mb <= 0:
-            messagebox.showwarning(APP_NAME, "Controlla i valori numerici inseriti.")
-            return
-        out = self.pdf_out.get().strip()
-        jobs = [(f, out or os.path.dirname(f)) for f in self.pdf_files]
-        settings = {
-            "dpi": dpi, "quality": quality, "color": self.pdf_color_code(),
-            "target": self.pdf_target.get(), "target_bytes": int(target_mb * 1024 * 1024),
-            "clean_meta": self.pdf_clean.get(), "suffix": self.pdf_suffix.get(),
-        }
-        self.run_kind = "pdf"
-        self.running = True
-        self.btn_start.configure(state="disabled")
-        self.btn_open.configure(state="disabled")
-        self.progress.configure(maximum=len(jobs), value=0)
-        threading.Thread(target=self.worker_pdf, args=(jobs, settings), daemon=True).start()
-        self.root.after(100, self.poll)
-
-    def worker_pdf(self, jobs, settings):
-        try:
-            ok, errors, info, warnings = process_pdfs(jobs, settings, lambda k, v: self.queue.put((k, v)))
-        except Exception as e:
-            ok, errors, info, warnings = 0, [friendly_error(e)], "", []
-        self.queue.put(("done", (ok, errors, info, None, warnings)))
-
     def worker(self, jobs, settings):
         try:
             result = process_all(jobs, settings, lambda k, v: self.queue.put((k, v)))
@@ -2463,11 +1913,7 @@ class App:
         self.btn_start.configure(state="normal")
         if self.last_out:
             self.btn_open.configure(state="normal")
-        pdf = getattr(self, "run_kind", "img") == "pdf"
-        if pdf:
-            saved = "1 PDF salvato" if ok == 1 else "%d PDF salvati" % ok
-        else:
-            saved = "1 immagine salvata" if ok == 1 else "%d immagini salvate" % ok
+        saved = "1 immagine salvata" if ok == 1 else "%d immagini salvate" % ok
         if info:
             saved += " (%s)" % info
         n_err = "1 errore" if len(errors) == 1 else "%d errori" % len(errors)
@@ -2476,10 +1922,9 @@ class App:
             self.status.set("Nessuna immagine salvata.")
             messagebox.showwarning(APP_NAME, errors[0])
         elif errors:
-            msg = ("Alcuni PDF non sono stati elaborati:" if pdf else "Alcune immagini non sono state elaborate:")
-            msg += "\n\n" + "\n".join(errors[:15])
+            msg = "Alcune immagini non sono state elaborate:\n\n" + "\n".join(errors[:15])
             if len(errors) > 15:
-                msg += ("\n... e altri %d" if pdf else "\n... e altre %d") % (len(errors) - 15)
+                msg += "\n... e altre %d" % (len(errors) - 15)
             messagebox.showwarning(APP_NAME, msg)
         if warnings:
             messagebox.showinfo(APP_NAME, "Da sapere:\n\n" + "\n\n".join(warnings[:10]))
@@ -2496,7 +1941,7 @@ class App:
 
 def run_selftest(log_path):
     """Prova automatica dell'eseguibile (la usa GitHub dopo averlo creato):
-    ridimensionamento, limiti di peso, tutti i formati di uscita e compressione PDF."""
+    ridimensionamento, limiti di peso, tutti i formati di uscita e trascinamento dei file."""
     import shutil
     import traceback
     lines, ok = [], [True]
@@ -2531,23 +1976,6 @@ def run_selftest(log_path):
                 check("formato %s" % label, len(encode(small, fmt, 80)) > 0)
             except Exception as e:
                 check("formato %s: %s" % (label, e), False)
-        if HAS_PDF:
-            pdf = os.path.join(src, "documento.pdf")
-            doc = pymupdf.open()
-            page = doc.new_page()
-            buf = io.BytesIO()
-            img.save(buf, "JPEG", quality=95)
-            page.insert_image(page.rect, stream=buf.getvalue())
-            page.insert_text((72, 72), "Prova")
-            doc.save(pdf)
-            doc.close()
-            n, err, info, _ = process_pdfs([(pdf, out)], dict(dpi=100, quality=60, color="color", target=False,
-                                                              target_bytes=0, clean_meta=True, suffix="_c"))
-            res = os.path.join(out, "documento_c.pdf")
-            check("compressione PDF: %s" % info,
-                  n == 1 and not err and os.path.getsize(res) < os.path.getsize(pdf))
-        else:
-            check("libreria PDF presente", False)
         if HAS_DND:  # trascinamento dei file: serve la libreria tkdnd inclusa nel programma
             try:
                 r = TkinterDnD.Tk()

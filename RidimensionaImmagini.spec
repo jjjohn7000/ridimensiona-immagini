@@ -11,9 +11,9 @@ for pkg in ("tkinterdnd2", "pillow_heif"):
     binaries += b
     hiddenimports += h
 
-# Parti delle librerie che il programma non usa: il motore di intelligenza artificiale di PyMuPDF
-# per riconoscere tabelle e impaginazione (oltre 100 MB) e le librerie che si porta dietro.
-EXCLUDES = ["numpy", "onnxruntime", "networkx", "pymupdf.layout", "pymupdf4llm", "pandas",
+# Librerie che il programma non usa, anche se fossero installate sul computer che crea l'exe
+# (es. PyMuPDF, usata fino alla 0.9.10 per i PDF, o numpy, che Pillow cerca facoltativamente).
+EXCLUDES = ["pymupdf", "fitz", "numpy", "onnxruntime", "networkx", "pandas",
             "matplotlib", "scipy", "IPython", "yaml", "tabulate", "psutil"]
 
 a = Analysis(
@@ -27,7 +27,7 @@ a = Analysis(
 
 def unused(path):
     path = path.replace("\\", "/")
-    return path.startswith(("pymupdf/layout/", "pymupdf4llm/", "onnxruntime/", "numpy/", "numpy.libs/"))
+    return path.startswith(("pymupdf/", "pymupdf4llm/", "onnxruntime/", "numpy/", "numpy.libs/"))
 
 
 a.datas = [x for x in a.datas if not unused(x[0])]

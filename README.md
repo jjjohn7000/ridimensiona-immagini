@@ -1,6 +1,6 @@
 # Ridimensiona Immagini
 
-Programma per Windows che ridimensiona immagini in serie e comprime i file PDF.
+Programma per Windows che ridimensiona immagini in serie, in pixel o per peso dei file.
 Tutto avviene sul computer: nessun file viene inviato su Internet.
 
 ## Scaricare il programma
@@ -20,8 +20,6 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 - **Peso dei file**: peso massimo per ogni immagine e/o peso massimo totale di tutte le immagini, con scelta
   automatica della qualità.
 - **Molti formati**: JPEG, PNG, HEIC/HEIF (iPhone), WebP, AVIF, TIFF, BMP, GIF, JPEG 2000, PSD e altri.
-- **Comprimi PDF**: riduce il peso dei PDF con immagini (documenti d'identità, scansioni) lasciando intatti testo
-  e grafica; peso massimo per ogni PDF; rimozione dei metadati.
 - **Aggiornamenti automatici** e guida completa (tasto F1).
 
 ## Per chi sviluppa
@@ -30,13 +28,8 @@ Il programma è un unico file Python: `RidimensionaImmagini.py` (Python 3.9 o su
 
 ```
 py -m pip install pillow pillow-heif tkinterdnd2
-py -m pip install --no-deps pymupdf
 py RidimensionaImmagini.py
 ```
-
-`pymupdf` va installato con `--no-deps`: le sue dipendenze (onnxruntime, numpy, networkx) servono solo per
-funzioni di analisi dell'impaginazione che il programma non usa, e renderebbero l'eseguibile più pesante di
-oltre 50 MB.
 
 Per creare l'eseguibile su Windows basta avviare `Crea_EXE.bat`, che usa `RidimensionaImmagini.spec` e alla fine
 esegue la prova automatica (`RidimensionaImmagini.exe --autotest risultato.txt`).
@@ -53,5 +46,5 @@ esegue la prova automatica (`RidimensionaImmagini.exe --autotest risultato.txt`)
 ## Licenza
 
 Copyright © 2026 Giovanni Orlando — distribuito con licenza [GNU AGPL-3.0](LICENSE).
-Il programma usa [Pillow](https://python-pillow.org/), [pillow-heif](https://github.com/bigcat88/pillow_heif),
-[PyMuPDF](https://pymupdf.readthedocs.io/) (AGPL-3.0) e [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2).
+Il programma usa [Pillow](https://python-pillow.org/), [pillow-heif](https://github.com/bigcat88/pillow_heif)
+e [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2).
