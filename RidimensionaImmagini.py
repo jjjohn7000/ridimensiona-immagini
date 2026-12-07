@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.3 beta"
+APP_VERSION = "0.10.4 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,12 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.3 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.4 beta - 7 dicembre 2026
+- Anteprima della qualità: "Riporta al 100%" si attiva solo se la dimensione della cornice è diversa dal ritaglio al 100%; un semplice spostamento non lo attiva.
+- Anteprima della qualità: all'apertura è attaccata alla finestra principale e ha esattamente la sua altezza; se la sposti a mano, smette di seguirla.
+- Informazioni: "Controlla aggiornamenti" non chiude più la finestra, che si chiude solo con OK o con la X.
+
+## 0.10.3 beta - 7 dicembre 2026
 - Anteprima della qualità: la finestra è attaccata alla principale, alta uguale, e si sposta insieme a lei.
 - Anteprima della qualità: nuova disposizione, con i riquadri "Originale" e "Dopo l'elaborazione" a tutta larghezza e molto più grandi; elenco, miniatura e controlli stanno nella fascia alta.
 
@@ -1740,7 +1745,7 @@ class App:
             cv.tag_bind(item, "<Enter>", lambda e: cv.configure(cursor="hand2"))
             cv.tag_bind(item, "<Leave>", lambda e: cv.configure(cursor=""))
         bf = ttk.Frame(cv)
-        ttk.Button(bf, text="Controlla aggiornamenti", command=lambda: (win.destroy(), self.check_updates(True))).pack(side="left")
+        ttk.Button(bf, text="Controlla aggiornamenti", command=lambda: self.check_updates(True)).pack(side="left")
         ttk.Button(bf, text="OK", width=10, command=win.destroy).pack(side="left", padx=(8, 0))
         cv.create_window(W / 2, H - 46, window=bf)
         cv.create_text(W / 2, H - 14, text="Clicca in un punto della finestra: l'uccellino ti raggiunge.",
@@ -2503,6 +2508,8 @@ class PreviewWindow:
         self.base_o = self.base_r = ""
         self.main_pos = (0, 0)
         self.follow_id = None
+        self.docked = False
+        self.expected = (0, 0)
         self.autofit = True               # finché non la tocchi, la cornice è grande quanto i riquadri (100%)
         self.low_path = None
         self.sort_col, self.sort_rev = None, False
@@ -2530,7 +2537,7 @@ class PreviewWindow:
     def build_ui(self):
         win = self.win = tk.Toplevel(self.root)
         win.title("Anteprima della qualità - %s" % APP_NAME)
-        win.minsize(980, 640)
+        win.minsize(980, 400)
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.columnconfigure(0, weight=1)
         win.rowconfigure(1, weight=1)
@@ -2660,32 +2667,73 @@ class PreviewWindow:
         self.place_right()
 
     def place_right(self):
-        """Attacca la finestra al bordo destro di quella principale, alla stessa altezza."""
+        """All'apertura attacca la finestra al bordo destro della principale, esattamente alla stessa
+        altezza. Finché non la sposti a mano, la segue (effetto magnete)."""
         root, win = self.root, self.win
         root.update_idletasks()
-        rx, ry = root.winfo_x(), root.winfo_y()
-        border = max(0, root.winfo_rootx() - rx)
-        outer_w = root.winfo_width() + 2 * border
-        outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
-        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        width = max(980, min(1240, sw - (rx + outer_w) - 4))
-        height = max(640, min(outer_h, sh - 60))
-        x = rx + root.winfo_width()      # i bordi invisibili delle due finestre si sovrappongono: i bordi visibili si toccano
-        if x + width > sw:          # poco spazio a destra: si sposta indietro il minimo indispensabile
-            x = max(0, sw - width)
-        win.geometry("%dx%d+%d+%d" % (width, height, x, ry))
-        self.main_pos = (rx, ry)
+        win.update()
+        placed = False
+        if sys.platform == "win32":
+            try:
+                placed = self.place_win32()
+            except Exception:
+                placed = False
+        if not placed:
+            rx, ry = root.winfo_x(), root.winfo_y()
+            border = max(0, root.winfo_rootx() - rx)
+            outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
+            sw = root.winfo_screenwidth()
+            width = max(980, min(1240, sw - (rx + root.winfo_width()) - 4))
+            deco = (win.winfo_rooty() - win.winfo_y()) + border
+            height = max(300, outer_h - deco)
+            x = rx + root.winfo_width()
+            if x + width > sw:
+                x = max(0, sw - width)
+            win.geometry("%dx%d+%d+%d" % (width, height, x, ry))
+        win.update_idletasks()
+        self.main_pos = (root.winfo_x(), root.winfo_y())
+        self.expected = (win.winfo_x(), win.winfo_y())
+        self.docked = True
         self.follow_id = root.bind("<Configure>", self.on_main_configure, add="+")
 
+    def place_win32(self):
+        """Su Windows usa i rettangoli reali delle due finestre, così bordi e altezza coincidono al pixel."""
+        import ctypes
+        from ctypes import wintypes
+        user32, dwm = ctypes.windll.user32, ctypes.windll.dwmapi
+
+        def rects(w):
+            h = user32.GetParent(w.winfo_id())
+            r, v = wintypes.RECT(), wintypes.RECT()
+            user32.GetWindowRect(h, ctypes.byref(r))
+            if dwm.DwmGetWindowAttribute(h, 9, ctypes.byref(v), ctypes.sizeof(v)) != 0:
+                v = r
+            return h, r, v
+        _, rm, vm = rects(self.root)
+        hp, rp, vp = rects(self.win)
+        left = vm.right - (vp.left - rp.left)
+        top = rm.top
+        height = rm.bottom - rm.top
+        sw = user32.GetSystemMetrics(0)
+        width = max(990, min(1260, sw - left - 4))
+        if left + width > sw:
+            left = max(0, sw - width)
+        return bool(user32.SetWindowPos(hp, 0, left, top, width, height, 0x0014))
+
     def follow_main(self):
-        """Tiene la finestra attaccata alla principale: la segue quando questa viene spostata."""
-        if self.closed:
+        """Magnete: finché la finestra non viene spostata a mano segue la principale; dopo, è libera."""
+        if self.closed or not self.docked:
+            return
+        cx, cy = self.win.winfo_x(), self.win.winfo_y()
+        if abs(cx - self.expected[0]) > 6 or abs(cy - self.expected[1]) > 6:
+            self.docked = False
             return
         x, y = self.root.winfo_x(), self.root.winfo_y()
         if (x, y) != self.main_pos:
             dx, dy = x - self.main_pos[0], y - self.main_pos[1]
             self.main_pos = (x, y)
-            self.win.geometry("+%d+%d" % (self.win.winfo_x() + dx, self.win.winfo_y() + dy))
+            self.expected = (cx + dx, cy + dy)
+            self.win.geometry("+%d+%d" % self.expected)
 
     def on_main_configure(self, event):
         if event.widget is self.root:
@@ -2986,7 +3034,7 @@ class PreviewWindow:
         self.fx = int(min(max(0, round(fx)), W - fw))
         self.fy = int(min(max(0, round(fy)), H - fh))
         self.rel = ((self.fx + fw / 2) / W, (self.fy + fh / 2) / H)
-        self.btn_fit.configure(state="disabled" if auto else "normal")
+        self.update_fit_btn()
         self.wvar.set(str(fw))
         self.hvar.set(str(fh))
         self.draw_thumb()
@@ -3009,6 +3057,22 @@ class PreviewWindow:
         if self.view:
             W, H = self.view.orig.size
             self.set_frame(0, 0, W, H)
+
+    def fit_size(self):
+        """Dimensioni della cornice che mostra la porzione esattamente al 100% (quanto i riquadri)."""
+        v = self.view
+        pw, ph = max(1, self.cv_o.winfo_width() - 2), max(1, self.cv_o.winfo_height() - 2)
+        return min(pw, v.orig.width), min(ph, v.orig.height)
+
+    def update_fit_btn(self):
+        """"Riporta al 100%" è attivo solo se la cornice ha dimensioni diverse dal ritaglio al 100%:
+        un semplice spostamento non lo attiva."""
+        if self.view is None:
+            state = "disabled"
+        else:
+            fw, fh = self.fit_size()
+            state = "disabled" if abs(self.fw - fw) <= 1 and abs(self.fh - fh) <= 1 else "normal"
+        self.btn_fit.configure(state=state)
 
     def frame_fit(self):
         """Cornice grande quanto i riquadri: così la porzione si vede esattamente al 100%."""
@@ -3207,6 +3271,7 @@ class PreviewWindow:
         self.put(self.cv_o, render_region(v.orig, 0, 0, 1, 1, reg, zo, zo))
         zx = zy = zo   # stessa porzione dell'originale, stesso ingrandimento
         self.put(self.cv_r, render_region(v.res, bx, by, v.kx, v.ky, reg, zx, zy))
+        self.update_fit_btn()
         self.info_o.set("%s\nzoom %d%%" % (self.base_o, round(zo * 100)))
         zres = zo / max(v.kx, 1e-9)   # ingrandimento rispetto ai pixel del risultato
         same = "" if abs(v.kx - 1) < 0.001 else " (stessa porzione dell'originale)"
