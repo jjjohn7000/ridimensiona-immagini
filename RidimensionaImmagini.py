@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.2 beta"
+APP_VERSION = "0.10.3 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,11 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.2 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.3 beta - 7 dicembre 2026
+- Anteprima della qualità: la finestra è attaccata alla principale, alta uguale, e si sposta insieme a lei.
+- Anteprima della qualità: nuova disposizione, con i riquadri "Originale" e "Dopo l'elaborazione" a tutta larghezza e molto più grandi; elenco, miniatura e controlli stanno nella fascia alta.
+
+## 0.10.2 beta - 7 dicembre 2026
 - Anteprima della qualità: si apre automaticamente a destra della finestra principale, alla stessa altezza, e la segue quando la sposti.
 - Anteprima della qualità: tolta la scelta "Visualizzazione": i due riquadri mostrano sempre la stessa porzione. Il pulsante "Riporta al 100%" rimette la cornice a grandezza 1:1 e si riattiva appena la cambi.
 - Anteprima della qualità: all'apertura mostra un ritaglio al 100%; se ingrandisci il rettangolo, i due riquadri mostrano tutto il suo contenuto (anche l'intera immagine).
@@ -2526,26 +2530,29 @@ class PreviewWindow:
     def build_ui(self):
         win = self.win = tk.Toplevel(self.root)
         win.title("Anteprima della qualità - %s" % APP_NAME)
-        win.minsize(1040, 700)
+        win.minsize(980, 640)
         win.protocol("WM_DELETE_WINDOW", self.close)
-        win.columnconfigure(1, weight=1)
-        win.rowconfigure(0, weight=1)
+        win.columnconfigure(0, weight=1)
+        win.rowconfigure(1, weight=1)
         win.bind("<Escape>", lambda e: self.close())
         for key, dx, dy in (("<Left>", -1, 0), ("<Right>", 1, 0), ("<Up>", 0, -1), ("<Down>", 0, 1)):
             win.bind(key, lambda e, dx=dx, dy=dy: self.key_move(e, dx, dy))
             win.bind("<Shift-%s>" % key[1:-1], lambda e, dx=dx * 10, dy=dy * 10: self.key_move(e, dx, dy))
 
-        # --- elenco
-        left = ttk.Frame(win, padding=(12, 12, 6, 6))
+        # --- fascia alta: elenco, miniatura con cornice, controlli e totali
+        top = ttk.Frame(win, padding=(12, 10, 12, 0))
+        top.grid(row=0, column=0, sticky="ew")
+        top.columnconfigure(2, weight=1)
+        left = ttk.Frame(top)
         left.grid(row=0, column=0, sticky="ns")
         left.rowconfigure(1, weight=1)
         ttk.Label(left, text="Immagini da elaborare (%d)" % len(self.paths), font=("Segoe UI", 10, "bold")).grid(
-            row=0, column=0, sticky="w", pady=(0, 6))
+            row=0, column=0, sticky="w", pady=(0, 4))
         tf = ttk.Frame(left)
         tf.grid(row=1, column=0, sticky="nsew")
         tf.rowconfigure(0, weight=1)
-        cols = (("nome", "Nome", 112, "w"), ("prima", "Prima", 60, "e"), ("dopo", "Dopo", 64, "e"), ("qual", "Qualità", 66, "e"))
-        self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=16)
+        cols = (("nome", "Nome", 110, "w"), ("prima", "Prima", 72, "e"), ("dopo", "Dopo", 76, "e"), ("qual", "Qualità", 62, "e"))
+        self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=8)
         for key, title, width, anchor in cols:
             self.tree.heading(key, text=title, command=lambda k=key: self.sort_by(k))
             self.tree.column(key, width=width, anchor=anchor, stretch=(key == "nome"))
@@ -2560,7 +2567,7 @@ class PreviewWindow:
             self.tree.insert("", "end", iid=str(i), values=(os.path.basename(p), "", "", ""))
 
         bf = ttk.Frame(left)
-        bf.grid(row=2, column=0, sticky="ew", pady=(8, 4))
+        bf.grid(row=2, column=0, sticky="ew", pady=(6, 2))
         bf.columnconfigure((0, 1), weight=1, uniform="b")
         self.btn_all = ttk.Button(bf, text="Calcola tutte", command=self.toggle_all)
         self.btn_all.grid(row=0, column=0, sticky="ew", padx=(0, 4))
@@ -2571,25 +2578,10 @@ class PreviewWindow:
         self.status = tk.StringVar(value="")
         ttk.Label(left, textvariable=self.status, wraplength=330, justify="left", foreground="#444").grid(
             row=4, column=0, sticky="w")
-        box = tk.Frame(left, bg="#fff", highlightbackground="#c9c9c9", highlightthickness=1)
-        box.grid(row=5, column=0, sticky="ew", pady=(8, 0))
-        self.lbl_before = tk.Label(box, bg="#fff", anchor="w", justify="left")
-        self.lbl_after = tk.Label(box, bg="#fff", anchor="w", justify="left", wraplength=320)
-        self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=320)
-        for w in (self.lbl_before, self.lbl_after, self.lbl_low):
-            w.pack(fill="x", padx=8, pady=1)
 
-        # --- parte destra
-        right = ttk.Frame(win, padding=(6, 12, 12, 6))
-        right.grid(row=0, column=1, sticky="nsew")
-        right.columnconfigure(0, weight=1)
-        right.rowconfigure(1, weight=1)
-
-        top = ttk.Frame(right)
-        top.grid(row=0, column=0, sticky="ew")
         self.thumb = tk.Canvas(top, width=self.THUMB_W, height=self.THUMB_H, bg="#262626", highlightthickness=1,
                                highlightbackground="#8a8a8a")
-        self.thumb.grid(row=0, column=0, rowspan=2, sticky="nw")
+        self.thumb.grid(row=0, column=1, sticky="nw", padx=(14, 0))
         self.thumb.bind("<ButtonPress-1>", self.t_press)
         self.thumb.bind("<B1-Motion>", self.t_drag)
         self.thumb.bind("<Motion>", self.t_motion)
@@ -2597,11 +2589,11 @@ class PreviewWindow:
         self.thumb.bind("<Button-4>", lambda e: self.t_wheel(e, 1))
         self.thumb.bind("<Button-5>", lambda e: self.t_wheel(e, -1))
         ctl = ttk.Frame(top, padding=(16, 0, 0, 0))
-        ctl.grid(row=0, column=1, sticky="nw")
-        ttk.Label(ctl, text="Cornice di controllo (al 100%)", font=("Segoe UI", 10, "bold")).grid(
+        ctl.grid(row=0, column=2, sticky="nsew")
+        ttk.Label(ctl, text="Cornice di controllo", font=("Segoe UI", 10, "bold")).grid(
             row=0, column=0, columnspan=8, sticky="w")
         self.wvar, self.hvar = tk.StringVar(), tk.StringVar()
-        ttk.Label(ctl, text="Larghezza:").grid(row=1, column=0, sticky="w", pady=6)
+        ttk.Label(ctl, text="Larghezza:").grid(row=1, column=0, sticky="w", pady=4)
         sw = ttk.Spinbox(ctl, from_=8, to=30000, increment=10, textvariable=self.wvar, width=6, command=self.apply_fields)
         sw.grid(row=1, column=1, padx=(4, 10))
         ttk.Label(ctl, text="Altezza:").grid(row=1, column=2, sticky="w")
@@ -2609,7 +2601,7 @@ class PreviewWindow:
         sh.grid(row=1, column=3, padx=(4, 4))
         ttk.Label(ctl, text="px").grid(row=1, column=4, sticky="w")
         btns = ttk.Frame(ctl)
-        btns.grid(row=2, column=0, columnspan=3, pady=(0, 2), sticky="w")
+        btns.grid(row=2, column=0, columnspan=8, pady=(0, 2), sticky="w")
         ttk.Button(btns, text="Pieno", width=7, command=self.frame_full).pack(side="left")
         ttk.Button(btns, text="Centro", width=7, command=self.frame_center).pack(side="left", padx=4)
         self.btn_fit = ttk.Button(btns, text="Riporta al 100%", width=15, command=self.frame_fit)
@@ -2618,15 +2610,23 @@ class PreviewWindow:
             w.bind("<Return>", lambda e: self.apply_fields())
             w.bind("<FocusOut>", lambda e: self.apply_fields())
         self.dims = tk.StringVar()
-        ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=2, column=3, columnspan=5, sticky="w", padx=(8, 0))
-        ttk.Label(ctl, wraplength=360, justify="left", foreground="#444", text=(
+        ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=3, column=0, columnspan=8, sticky="w")
+        ttk.Label(ctl, wraplength=330, justify="left", foreground="#444", text=(
             "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
-            "Ctrl + rotella cambia la dimensione, le frecce la spostano di un pixel (con Maiusc di dieci). "
-            "Se la cornice è più grande dei riquadri, l'immagine si riduce per starci tutta: lo zoom è indicato sotto.")).grid(
-            row=3, column=0, columnspan=8, sticky="w", pady=(6, 8))
+            "Ctrl + rotella cambia la dimensione, le frecce la spostano (con Maiusc di dieci pixel). "
+            "I riquadri mostrano sempre la porzione nella cornice; lo zoom è indicato sotto.")).grid(
+            row=4, column=0, columnspan=8, sticky="w", pady=(4, 6))
+        box = tk.Frame(ctl, bg="#fff", highlightbackground="#c9c9c9", highlightthickness=1)
+        box.grid(row=5, column=0, columnspan=8, sticky="ew")
+        self.lbl_before = tk.Label(box, bg="#fff", anchor="w", justify="left")
+        self.lbl_after = tk.Label(box, bg="#fff", anchor="w", justify="left", wraplength=330)
+        self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=330)
+        for w in (self.lbl_before, self.lbl_after, self.lbl_low):
+            w.pack(fill="x", padx=8, pady=1)
 
-        panes = ttk.Frame(right)
-        panes.grid(row=1, column=0, sticky="nsew", pady=(10, 0))
+        # --- riquadri prima / dopo, a tutta larghezza
+        panes = ttk.Frame(win, padding=(12, 8, 12, 0))
+        panes.grid(row=1, column=0, sticky="nsew")
         panes.columnconfigure((0, 1), weight=1, uniform="p")
         panes.rowconfigure(1, weight=1)
         self.hdr_o = tk.Label(panes, text="Originale", bg="#e3edf7", anchor="w", padx=10, font=("Segoe UI", 9, "bold"))
@@ -2648,21 +2648,19 @@ class PreviewWindow:
 
         # --- barra in basso
         bottom = ttk.Frame(win, padding=(12, 6, 12, 10))
-        bottom.grid(row=1, column=0, columnspan=2, sticky="ew")
+        bottom.grid(row=2, column=0, sticky="ew")
         ttk.Button(bottom, text="Precedente", command=lambda: self.step(-1)).pack(side="left")
         self.where = tk.StringVar()
         ttk.Label(bottom, textvariable=self.where).pack(side="left", padx=10)
         ttk.Button(bottom, text="Successiva", command=lambda: self.step(1)).pack(side="left")
         ttk.Button(bottom, text="Chiudi", width=12, command=self.close).pack(side="right")
-        ttk.Label(bottom, foreground="#555", text="Le impostazioni sono quelle della finestra principale "
-                  "e si aggiornano da sole.").pack(side="right", padx=14)
+        ttk.Label(bottom, foreground="#555", text="Impostazioni della finestra principale, aggiornate in automatico.").pack(side="right", padx=14)
         self.show_message("Nessuna immagine")
         self.draw_thumb()
         self.place_right()
 
     def place_right(self):
-        """Mette la finestra a destra di quella principale, alla stessa altezza, e la fa seguire
-        quando la finestra principale viene spostata."""
+        """Attacca la finestra al bordo destro di quella principale, alla stessa altezza."""
         root, win = self.root, self.win
         root.update_idletasks()
         rx, ry = root.winfo_x(), root.winfo_y()
@@ -2670,24 +2668,28 @@ class PreviewWindow:
         outer_w = root.winfo_width() + 2 * border
         outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        width = min(sw, 1260, max(1040, sw - (rx + outer_w) - 8))
-        height = min(max(outer_h, 720), sh - 60)
-        x = rx + outer_w + 2
-        if x + width > sw:          # non c'è tutto lo spazio a destra: si sovrappone il minimo indispensabile
+        width = max(980, min(1240, sw - (rx + outer_w) - 4))
+        height = max(640, min(outer_h, sh - 60))
+        x = rx + root.winfo_width()      # i bordi invisibili delle due finestre si sovrappongono: i bordi visibili si toccano
+        if x + width > sw:          # poco spazio a destra: si sposta indietro il minimo indispensabile
             x = max(0, sw - width)
-        y = max(0, min(ry, sh - height - 40))
-        win.geometry("%dx%d+%d+%d" % (width, height, x, y))
+        win.geometry("%dx%d+%d+%d" % (width, height, x, ry))
         self.main_pos = (rx, ry)
         self.follow_id = root.bind("<Configure>", self.on_main_configure, add="+")
 
-    def on_main_configure(self, event):
-        if event.widget is not self.root or self.closed:
+    def follow_main(self):
+        """Tiene la finestra attaccata alla principale: la segue quando questa viene spostata."""
+        if self.closed:
             return
         x, y = self.root.winfo_x(), self.root.winfo_y()
-        dx, dy = x - self.main_pos[0], y - self.main_pos[1]
-        if dx or dy:
+        if (x, y) != self.main_pos:
+            dx, dy = x - self.main_pos[0], y - self.main_pos[1]
             self.main_pos = (x, y)
             self.win.geometry("+%d+%d" % (self.win.winfo_x() + dx, self.win.winfo_y() + dy))
+
+    def on_main_configure(self, event):
+        if event.widget is self.root:
+            self.follow_main()
 
     # ------------------------------------------------------------------ elenco
     def row_values(self, path):
@@ -2917,6 +2919,7 @@ class PreviewWindow:
     def poll(self):
         if self.closed:
             return
+        self.follow_main()
         try:
             while True:
                 m = self.out.get_nowait()
