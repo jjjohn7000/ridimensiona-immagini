@@ -140,7 +140,7 @@ jobs:
           if os.path.exists("tempi_avvio.txt"):
               notes += "\n" + open("tempi_avvio.txt", encoding="utf-8-sig").read().strip() + "\n"
           notes += "\n---\nScarica **RidimensionaImmagini.exe** qui sotto (sezione *Assets*) e avvialo: non serve installare nulla.\n"
-          notes += "Chi ha già il programma riceve l'aggiornamento automaticamente all'avvio.\n"
+          notes += "Chi ha gi\u00e0 il programma riceve l'aggiornamento automaticamente all'avvio.\n"
           open("note_versione.md", "w", encoding="utf-8").write(notes)
           print(notes)
 
@@ -198,9 +198,12 @@ jobs:
                   print("Formato note non riconosciuto:", rel["tag_name"])
                   continue
               heading = "## Novit\u00e0 della versione " + titles[v] + "\n\n"
-              if m.group(1) == heading and m.group(2).strip() == sections[v]:
+              middle = body[m.end(2):].split("\n---\n")[0].rstrip()
+              tail = ("\n---\nScarica **RidimensionaImmagini.exe** qui sotto (sezione *Assets*) e avvialo: non serve installare nulla.\n"
+                      "Chi ha gi\u00e0 il programma riceve l'aggiornamento automaticamente all'avvio.\n")
+              notes = heading + sections[v] + middle + "\n" + tail
+              if notes.strip() == body.strip():
                   continue
-              notes = heading + sections[v] + body[m.end(2):]
               open("note_corrette.md", "w", encoding="utf-8").write(notes)
               subprocess.run(["gh", "release", "edit", rel["tag_name"], "--repo", repo, "--notes-file", "note_corrette.md"], check=True)
               print("Note corrette:", rel["tag_name"])

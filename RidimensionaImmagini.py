@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.6 beta"
+APP_VERSION = "0.10.7 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,8 +111,11 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.6 beta - 7 dicembre 2026
-- Finestra "È disponibile una nuova versione": corretti i titoli delle novità, che mostravano lettere accentate rovinate ("NovitÃ " al posto di "Novità").
+CHANGELOG = """## 0.10.7 beta - 7 dicembre 2026
+- Corrette le lettere accentate rovinate anche nella frase finale delle note di ogni versione.
+
+## 0.10.6 beta - 7 dicembre 2026
+- Finestra "È disponibile una nuova versione": corretti i titoli delle novità, che mostravano al posto delle lettere accentate dei simboli strani.
 
 ## 0.10.5 beta - 7 dicembre 2026
 - I campi del peso massimo (per immagine e totale) e della qualità non possono più scendere a zero: con le frecce non vanno sotto 1 e, se scrivi un valore troppo basso, viene portato al minimo consentito (5 KB, 0,1 MB, qualità 1).
@@ -300,7 +303,7 @@ def fetch_latest_via_web():
 
 
 def fix_mojibake(text):
-    """Ripara i testi con le lettere accentate rovinate (per esempio "NovitÃ " al posto di "Novità"),
+    """Ripara i testi con le lettere accentate rovinate (simboli strani al posto delle lettere accentate),
     anche se il guasto è stato applicato più volte."""
     def back(t):
         out = bytearray()
