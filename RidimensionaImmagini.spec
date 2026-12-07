@@ -4,7 +4,7 @@
 # Esegui prima "python crea_version_info.py", poi "python -m PyInstaller --noconfirm --clean RidimensionaImmagini.spec".
 from PyInstaller.utils.hooks import collect_all
 
-datas, binaries, hiddenimports = [], [], []
+datas, binaries, hiddenimports = [], [], ["PIL.ImageTk", "PIL._imagingtk"]
 for pkg in ("tkinterdnd2", "pillow_heif"):
     d, b, h = collect_all(pkg)
     datas += d

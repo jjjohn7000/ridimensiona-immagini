@@ -12,6 +12,7 @@ import json
 import math
 import os
 import queue
+import random
 import re
 import socket
 import ssl
@@ -20,6 +21,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -27,7 +29,7 @@ import webbrowser
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
-from PIL import Image, ImageOps, features
+from PIL import Image, ImageOps, ImageTk, features
 
 try:
     from tkinterdnd2 import TkinterDnD, DND_FILES
@@ -95,7 +97,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.9.11 beta"
+APP_VERSION = "0.10 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -108,7 +110,13 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.9.11 beta - 1 dicembre 2026
+CHANGELOG = """## 0.10 beta - 7 dicembre 2026
+- Nuova "Anteprima della qualità" (pulsante accanto a "Ridimensiona" e voce nel menu File): mostra l'originale e il risultato affiancati, al 100%, in una cornice che si sposta e si ridimensiona con il mouse, fino a coprire l'immagine intera.
+- Il risultato mostrato è quello vero, calcolato con le impostazioni attuali (pixel, peso per immagine, peso totale, formato). Tre modi di vederlo: stessa porzione ingrandita come l'originale, pixel reali del risultato, tendina con barra da trascinare.
+- Elenco delle immagini con peso prima e dopo e qualità usata, ordinabile. "Calcola tutte" dà i valori esatti di tutto il gruppo, "Controlla a campione" una verifica rapida su cinque immagini.
+- Nella finestra "Informazioni su", più grande, c'è un uccellino che svolazza e si posa sulle scritte: se clicchi in un punto, ti raggiunge, resta in volo cinque secondi e poi si posa altrove.
+
+## 0.9.11 beta - 1 dicembre 2026
 - Tolta la scheda "Comprimi PDF": il programma torna a occuparsi solo di immagini.
 - Programma più leggero e più rapido ad aprirsi, perché non contiene più la libreria per i PDF.
 
@@ -564,7 +572,19 @@ Nel dubbio, usa JPEG.
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
-# 6. Aggiornamenti e novità
+# 6. Anteprima della qualità
+Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della qualità..." (accanto a "Ridimensiona", oppure dal menu File): si apre una finestra con le immagini della scheda aperta e le impostazioni attuali. Non viene salvato nulla.
+- Il risultato mostrato è quello vero: viene calcolato con lo stesso procedimento del ridimensionamento (pixel, peso per immagine, peso totale, formato).
+- L'elenco a sinistra indica, per ogni immagine, il peso prima, il peso dopo e la qualità usata (se i pixel sono ridotti, anche la percentuale). Il segno ~ indica una stima. Clicca sulle intestazioni per ordinare, per esempio per qualità: la più bassa è scritta in rosso.
+- "Calcola tutte" calcola l'intero gruppo, con barra di avanzamento e possibilità di annullare; poi pesi e totale sono quelli esatti. Con il peso massimo totale, prima di questo calcolo ogni immagine ha una stima proporzionale al suo peso.
+- "Controlla a campione" calcola solo cinque immagini distribuite nell'elenco (in giallo): una verifica rapida con molte immagini.
+- Cornice di controllo: sulla miniatura trascina la cornice per spostarla, i bordi e gli angoli per ridimensionarla, oppure scrivi larghezza e altezza in pixel. Ctrl + rotella cambia la dimensione, le frecce spostano di un pixel (con Maiusc di dieci). "Pieno" la estende a tutta l'immagine, "Centro" la riporta al centro. Passando da un'immagine all'altra la cornice resta nello stesso punto.
+- I due riquadri mostrano la porzione dentro la cornice al 100% (un pixel dell'originale = un pixel dello schermo): a sinistra l'originale, a destra il risultato. Se la cornice è più grande dei riquadri, trascina l'immagine con il mouse o usa la rotella (con Maiusc ti sposti di lato).
+- "Stessa porzione": il risultato viene ingrandito per corrispondere all'originale, così i dettagli si confrontano facilmente. "Pixel reali": il risultato è mostrato 1 a 1, più piccolo se i pixel sono ridotti. "Tendina": i due riquadri si sovrappongono e una barra, da trascinare, separa originale e risultato.
+- Con "Riempi e ritaglia", una linea tratteggiata sulla miniatura indica la parte che resta nel risultato.
+- Se cambi le impostazioni nella finestra principale, l'anteprima si aggiorna da sola quando ci torni. Se aggiungi o togli immagini, riapri l'anteprima.
+
+# 7. Aggiornamenti e novità
 All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il lavoro, se è disponibile una versione più recente. Se c'è, mostra una finestra con le novità e tre scelte:
 - Aggiorna ora: il programma scarica la nuova versione nella stessa cartella in cui si trova (anche sul Desktop o su una chiavetta), controlla che il file sia integro, poi si chiude, sostituisce il vecchio file con il nuovo e si riapre da solo, confermando l'aggiornamento. Non viene installato nulla: è solo il file del programma che viene sostituito.
 - Salta questa versione: non verrà più proposta all'avvio (resta disponibile con "Controlla aggiornamenti").
@@ -875,12 +895,14 @@ def describe_levels(levels):
     return q_txt
 
 
-def process_all(jobs, s, report=lambda kind, val: None):
+def process_all(jobs, s, report=lambda kind, val: None, plan=None):
     """
     Elabora tutte le immagini.
     jobs: elenco di (immagine, cartella di destinazione).
     s: impostazioni (resize, tw, th, mode, no_upscale, per_file, max_kb, total, total_bytes,
        allow_shrink, out_fmt, weight_fmt, quality, suffix).
+    plan: se è un dizionario, l'elaborazione è "a secco": non viene salvato nulla e per ogni immagine
+       si annota (peso in byte, scala dei pixel, qualità, formato). Serve all'anteprima.
     Restituisce (immagini salvate, errori, riepilogo, qualità minima usata o None).
     """
     errors = []
@@ -902,7 +924,10 @@ def process_all(jobs, s, report=lambda kind, val: None):
                 if fmt == ORIGINAL:
                     fmt = src_fmt if src_fmt in OUT_BY_FMT else "PNG"
                 data = encode(im, fmt, s["quality"], icc)
-                write_file(output_path(path, out_dir, s["suffix"], OUT_BY_FMT[fmt][2], used), data)
+                if plan is not None:
+                    plan[path] = (len(data), 1.0, s["quality"], fmt)
+                else:
+                    write_file(output_path(path, out_dir, s["suffix"], OUT_BY_FMT[fmt][2], used), data)
                 written += 1
                 report("out", out_dir)
             except Exception as e:
@@ -1014,7 +1039,10 @@ def process_all(jobs, s, report=lambda kind, val: None):
                     raise RuntimeError("impossibile scendere sotto %d KB%s" % (s["max_kb"], no_shrink_hint))
                 pf[path] = best
                 if not s["total"]:
-                    write_file(output_path(path, out_dir, s["suffix"], ext, used), memo[best][1])
+                    if plan is not None:
+                        plan[path] = (len(memo[best][1]), ladder[best][0], ladder[best][1], fmt)
+                    else:
+                        write_file(output_path(path, out_dir, s["suffix"], ext, used), memo[best][1])
                     written += 1
                     levels.append(ladder[best])
                     report("out", out_dir)
@@ -1106,7 +1134,10 @@ def process_all(jobs, s, report=lambda kind, val: None):
     for i, ((path, out_dir), data, idx) in enumerate(best, 1):
         report("status", "Salvataggio %d di %d: %s" % (i, len(best), os.path.basename(path)))
         try:
-            write_file(output_path(path, out_dir, s["suffix"], ext, used), data)
+            if plan is not None:
+                plan[path] = (len(data), ladder[idx][0], ladder[idx][1], fmt)
+            else:
+                write_file(output_path(path, out_dir, s["suffix"], ext, used), data)
             total += len(data)
             written += 1
             report("out", out_dir)
@@ -1117,6 +1148,87 @@ def process_all(jobs, s, report=lambda kind, val: None):
     levels = [ladder[idx] for _, _, idx in best]
     info = "totale %s su %s, %s" % (fmt_size(total), fmt_size(limit), describe_levels(levels))
     return written, errors, info, min(q for _, q in levels)
+
+
+# --- anteprima della qualità
+
+class Cancelled(BaseException):
+    """Interrompe un calcolo lungo (viene lanciata dalla funzione di avanzamento)."""
+
+
+PREVIEW_MAX_AREA = 36_000_000   # pixel massimi della cornice di controllo
+LOSSY_SET = {f[1] for f in LOSSY_FORMATS}
+
+
+def subset_settings(s, subset, sizes):
+    """Impostazioni per elaborare solo alcune immagini: il peso totale viene ridotto in proporzione."""
+    if not s["total"] or not subset:
+        return s
+    everything = sum(sizes.values()) or 1
+    part = sum(sizes.get(p, 0) for p in subset)
+    return dict(s, total_bytes=max(1024, int(s["total_bytes"] * part / everything)))
+
+
+def compute_plan(paths, s, sizes, report=lambda kind, val: None):
+    """Prova a secco: livello di compressione e peso di ogni immagine, senza salvare nulla.
+    Restituisce (piano, errori)."""
+    plan = {}
+    _, errors, _, _ = process_all([(p, "") for p in paths], subset_settings(s, paths, sizes), report, plan)
+    return plan, errors
+
+
+def load_full(path):
+    """Immagine originale a piena risoluzione, già raddrizzata, in RGB."""
+    with Image.open(path) as im:
+        if getattr(im, "n_frames", 1) > 1:
+            im.seek(0)
+        im = ImageOps.exif_transpose(im)
+        im.load()
+    return flatten_on_white(normalize(im)).convert("RGB")
+
+
+def render_result(path, s, entry):
+    """Rifà il risultato di un'immagine al livello indicato dal piano: (immagine RGB, peso in byte)."""
+    _, scale, quality, fmt = entry
+    if s["per_file"] or s["total"]:
+        base = load_base(path, s, min(1.0, scale * 1.25))
+    else:
+        base = load_base(path, s)
+    data = encode_level(base, scale, quality, fmt)
+    with Image.open(io.BytesIO(data)) as im:
+        im.load()
+        res = flatten_on_white(normalize(im)).convert("RGB")
+    return res, len(data)
+
+
+def build_view(path, s, entry):
+    """Originale, risultato e riquadro dell'originale che resta nel risultato."""
+    orig = load_full(path)
+    res, size = render_result(path, s, entry)
+    box = _plan_dims(orig.width, orig.height, s)[2]
+    return orig, res, box, size
+
+
+def render_region(img, ox, oy, kx, ky, region, zx, zy, bg=(214, 214, 214)):
+    """Disegna una porzione dell'originale (coordinate X0, Y0, X1, Y1 dell'originale) alla scala (zx, zy)
+    schermo per pixel originale. img è l'immagine da mostrare: un suo pixel x corrisponde al punto
+    ox + x / kx dell'originale. Le parti non coperte da img restano grigie."""
+    X0, Y0, X1, Y1 = region
+    out_w, out_h = max(1, round((X1 - X0) * zx)), max(1, round((Y1 - Y0) * zy))
+    out = Image.new("RGB", (out_w, out_h), bg)
+    ix0, iy0 = max(X0, ox), max(Y0, oy)
+    ix1, iy1 = min(X1, ox + img.width / kx), min(Y1, oy + img.height / ky)
+    if ix1 <= ix0 or iy1 <= iy0:
+        return out
+    box = ((ix0 - ox) * kx, (iy0 - oy) * ky, min(float(img.width), (ix1 - ox) * kx), min(float(img.height), (iy1 - oy) * ky))
+    dx, dy = round((ix0 - X0) * zx), round((iy0 - Y0) * zy)
+    dw, dh = max(1, round((ix1 - ix0) * zx)), max(1, round((iy1 - iy0) * zy))
+    if all(abs(v - round(v)) < 1e-6 for v in box) and (round(box[2] - box[0]), round(box[3] - box[1])) == (dw, dh):
+        piece = img.crop(tuple(round(v) for v in box))
+    else:
+        piece = img.resize((dw, dh), Image.BICUBIC, box=box)
+    out.paste(piece, (dx, dy))
+    return out
 
 
 # --- ricerca delle immagini
@@ -1154,6 +1266,7 @@ class App:
         self.running = False
         self.help_win = None
         self.changelog_win = None
+        self.preview = None
         self._checking = False
         self.cfg = load_config()
         self.check_on_start = tk.BooleanVar(value=self.cfg.get("check_on_start", True))
@@ -1172,6 +1285,8 @@ class App:
         m_file = tk.Menu(menubar, tearoff=0)
         m_file.add_command(label="Aggiungi immagini...", command=lambda: (self.nb.select(0), self.add_files()))
         m_file.add_command(label="Scegli una cartella...", command=lambda: (self.nb.select(1), self.browse_folder()))
+        m_file.add_separator()
+        m_file.add_command(label="Anteprima della qualità...", command=self.open_preview)
         m_file.add_separator()
         m_file.add_command(label="Esci", command=root.destroy)
         menubar.add_cascade(label="File", menu=m_file)
@@ -1358,8 +1473,10 @@ class App:
         cf.grid(row=6, column=0, sticky="w", padx=10, pady=(6, 12))
         self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
         self.btn_start.pack(side="left")
+        self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
+        self.btn_preview.pack(side="left", padx=8)
         self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=24, command=self.open_out, state="disabled")
-        self.btn_open.pack(side="left", padx=8)
+        self.btn_open.pack(side="left")
 
         self.update_state()
         self.on_tab_changed()
@@ -1588,36 +1705,65 @@ class App:
         win.title("Informazioni su %s" % APP_NAME)
         win.resizable(False, False)
         win.transient(self.root)
+        W, H = 680, 470
+        cv = tk.Canvas(win, width=W, height=H, bg=win.cget("bg"), highlightthickness=0)
+        cv.pack()
+        texts = []
 
-        body = ttk.Frame(win, padding=(30, 20, 30, 14))
-        body.pack()
-        ttk.Label(body, text=APP_NAME, font=("Segoe UI", 15, "bold")).pack()
-        ttk.Label(body, text="Versione %s" % APP_VERSION).pack(pady=(2, 12))
-        ttk.Label(body, text="Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso.",
-                  justify="center").pack()
-        ttk.Separator(body).pack(fill="x", pady=12)
-        ttk.Label(body, text=AUTHOR_NAME, font=("Segoe UI", 10, "bold")).pack()
-        gh = tk.Label(body, text="Pagina del progetto su GitHub", fg="#1a5fb4", cursor="hand2",
-                      font=("Segoe UI", 10, "underline"))
-        gh.pack(pady=(6, 0))
-        gh.bind("<Button-1>", lambda e: webbrowser.open(GITHUB_URL))
-        issues = tk.Label(body, text="Segnala un problema o un suggerimento", fg="#1a5fb4", cursor="hand2",
-                          font=("Segoe UI", 10, "underline"))
-        issues.pack(pady=(2, 0))
-        issues.bind("<Button-1>", lambda e: webbrowser.open(GITHUB_URL + "/issues/new"))
-        bf = ttk.Frame(body)
-        bf.pack(pady=(16, 0))
+        def label(y, text, font, fill="#1f1f1f"):
+            item = cv.create_text(W / 2, y, text=text, font=font, fill=fill, justify="center", anchor="n")
+            texts.append(item)
+            return item
+
+        label(46, APP_NAME, ("Segoe UI", 20, "bold"))
+        label(90, "Versione %s" % APP_VERSION, ("Segoe UI", 10))
+        label(134, "Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso.", ("Segoe UI", 11))
+        cv.create_line(150, 216, W - 150, 216, fill="#b8b8b8")
+        label(238, AUTHOR_NAME, ("Segoe UI", 11, "bold"))
+        for y, text, url in ((284, "Pagina del progetto su GitHub", GITHUB_URL),
+                             (318, "Segnala un problema o un suggerimento", GITHUB_URL + "/issues/new")):
+            item = label(y, text, ("Segoe UI", 10, "underline"), "#1a5fb4")
+            cv.tag_bind(item, "<Button-1>", lambda e, u=url: webbrowser.open(u))
+            cv.tag_bind(item, "<Enter>", lambda e: cv.configure(cursor="hand2"))
+            cv.tag_bind(item, "<Leave>", lambda e: cv.configure(cursor=""))
+        bf = ttk.Frame(cv)
         ttk.Button(bf, text="Controlla aggiornamenti", command=lambda: (win.destroy(), self.check_updates(True))).pack(side="left")
         ttk.Button(bf, text="OK", width=10, command=win.destroy).pack(side="left", padx=(8, 0))
+        cv.create_window(W / 2, H - 46, window=bf)
+        cv.create_text(W / 2, H - 14, text="Clicca in un punto della finestra: l'uccellino ti raggiunge.",
+                       font=("Segoe UI", 8), fill="#7a7a7a")
 
+        win.update_idletasks()
+        perches = []
+        for item in texts:
+            x0, y0, x1, _ = cv.bbox(item)
+            perches.append((x0, x1, y0 + 3))
+        bird = Bird(cv, perches, (W, H))
+        state = {"last": time.perf_counter()}
+
+        def tick():
+            if not win.winfo_exists():
+                return
+            now = time.perf_counter()
+            bird.update(now - state["last"])
+            state["last"] = now
+            bird.draw()
+            win.after(15, tick)
+
+        def on_click(e):
+            hit = cv.find_withtag("current")
+            if hit and hit[0] in texts and "underline" in str(cv.itemcget(hit[0], "font")):
+                return  # collegamento: apre la pagina, l'uccellino resta dov'è
+            bird.call_to(e.x, e.y)
+        cv.bind("<Button-1>", on_click)
         win.bind("<Escape>", lambda e: win.destroy())
         win.bind("<Return>", lambda e: win.destroy())
-        win.update_idletasks()
-        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_width()) // 2
-        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_height()) // 3
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - W) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - H) // 3
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
         win.grab_set()
         win.focus_set()
+        tick()
 
     # --- schede
     def tab_index(self):
@@ -1838,34 +1984,32 @@ class App:
             jobs.append((f, os.path.join(base, rel) if keep and rel != "." else base))
         return jobs
 
-    def start(self):
-        if self.running:
-            return
+    def collect_settings(self, silent=False):
+        """Legge le impostazioni dalla finestra. Restituisce None se mancano dati o sono sbagliati
+        (con silent=True senza mostrare messaggi)."""
+        def warn(text):
+            if not silent:
+                messagebox.showwarning(APP_NAME, text)
         try:
             tw, th = int(self.width.get()), int(self.height.get())
             max_kb, quality = int(self.max_kb.get()), int(self.quality.get())
             total_mb = float(self.total_mb.get().strip().replace(",", "."))
         except (tk.TclError, ValueError):
-            messagebox.showwarning(APP_NAME, "Controlla i valori numerici inseriti.")
-            return
+            warn("Controlla i valori numerici inseriti.")
+            return None
         if min(tw, th) < 0 or max_kb < 1 or not 1 <= quality <= 100 or total_mb <= 0:
-            messagebox.showwarning(APP_NAME, "Controlla i valori numerici inseriti.")
-            return
+            warn("Controlla i valori numerici inseriti.")
+            return None
         mode = ("fit", "crop", "stretch")[self.modes.index(self.mode.get())]
         if self.resize.get():
             if mode != "fit" and (tw == 0 or th == 0):
-                messagebox.showwarning(APP_NAME, "Con questa modalità servono sia la larghezza sia l'altezza.")
-                return
+                warn("Con questa modalità servono sia la larghezza sia l'altezza.")
+                return None
             if tw == 0 and th == 0:
-                messagebox.showwarning(APP_NAME, "Indica almeno la larghezza o l'altezza.")
-                return
-
-        jobs = self.build_jobs()
-        if not jobs:
-            return
-
+                warn("Indica almeno la larghezza o l'altezza.")
+                return None
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
-        settings = {
+        return {
             "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode, "no_upscale": self.no_upscale.get(),
             "per_file": self.per_file.get(), "max_kb": max_kb,
             "total": self.total.get(), "total_bytes": int(total_mb * 1024 * 1024),
@@ -1874,12 +2018,41 @@ class App:
             "weight_fmt": label_to_fmt[self.fmt_weight],
             "quality": quality, "suffix": self.suffix.get(),
         }
+
+    def start(self):
+        if self.running:
+            return
+        settings = self.collect_settings()
+        if settings is None:
+            return
+        jobs = self.build_jobs()
+        if not jobs:
+            return
         self.running = True
         self.btn_start.configure(state="disabled")
         self.btn_open.configure(state="disabled")
         self.progress.configure(maximum=len(jobs), value=0)
         threading.Thread(target=self.worker, args=(jobs, settings), daemon=True).start()
         self.root.after(100, self.poll)
+
+    def open_preview(self):
+        """Apre l'anteprima della qualità per le immagini della scheda aperta."""
+        settings = self.collect_settings()
+        if settings is None:
+            return
+        jobs = self.build_jobs()
+        if not jobs:
+            return
+        if self.preview is not None:
+            self.preview.close()
+        paths = [j[0] for j in jobs]
+        sizes = {}
+        for p in paths:
+            try:
+                sizes[p] = os.path.getsize(p)
+            except OSError:
+                sizes[p] = 0
+        self.preview = PreviewWindow(self, paths, settings, sizes)
 
     def worker(self, jobs, settings):
         try:
@@ -1939,6 +2112,1133 @@ class App:
             self.update_folder_info()
 
 
+class Bird:
+    """Uccellino animato per la finestra Informazioni: svolazza, si posa sulle scritte e, se si clicca in un
+    punto, vola fin lì, resta in aria per 5 secondi e poi si posa su un'altra scritta.
+    Il movimento è calcolato a ogni fotogramma: la velocità cambia con gradualità (niente scatti), il volo
+    ondeggia come quello dei passeri (battiti di ali alternati a planate), il corpo si inclina in salita e
+    in discesa, in atterraggio frena battendo le ali e allungando le zampe."""
+
+    SIZE = 1.3                 # ingrandimento del disegno
+    AIR_TIME = 5.0             # secondi in volo dopo un clic
+    COL = {"body": "#8a6a4c", "belly": "#f1d7a6", "head": "#7a5b40", "wing": "#5c4331", "wing_far": "#463324",
+           "tail": "#4d3a2b", "beak": "#e3a12f", "leg": "#c98a4b", "eye": "#161616", "cheek": "#f2b179"}
+    # forma di ciascun pezzo, con l'uccellino rivolto a destra e i piedi nel punto (0, 0)
+    BODY = [(-10, -9), (-6, -17), (2, -19.5), (9, -15.5), (12.5, -9), (9.5, -3.5), (1, -1.2), (-7, -3)]
+    BELLY = [(-4, -4), (3, -2.4), (9.5, -4.5), (11.5, -9.5), (7, -8.5), (0, -7.5)]
+    TAIL = [(-8, -10.5), (-22, -13.5), (-25, -9.5), (-23, -6.5), (-8, -4.5)]
+    FOLDED = [(-1, -14.5), (-8, -14.5), (-15.5, -10.5), (-10, -7.8), (-2, -9.5)]
+    SHOULDER = (-1, -14.5)
+
+    def __init__(self, canvas, perches, size, rng=None):
+        self.cv = canvas
+        self.perches = list(perches)           # (x sinistra, x destra, y del bordo superiore) di ogni scritta
+        self.w, self.h = size
+        self.rng = rng or random.Random()
+        self.x, self.y = -40.0, 60.0
+        self.vx = self.vy = 0.0
+        self.face, self.face_to = 1.0, 1.0
+        self.pitch = 0.0
+        self.phase = 0.0
+        self.fold = 1.0
+        self.legs = 1.0
+        self.squash = 1.0
+        self.cyc = 0.0
+        self.clock = 0.0
+        self.bob = 0.0
+        self.blink = 0.0
+        self.next_blink = 2.0
+        self.next_turn = self.rng.uniform(3, 7)
+        self.dip = 0.0
+        self.next_dip = self.rng.uniform(4, 9)
+        self.tail_flick = 0.0
+        self.last_perch = None
+        self.route = []
+        self.after = "perch"
+        self.center = (self.w / 2, self.h / 2)
+        self.timer = 0.0
+        self.state = "fly"
+        self.t = 0.0
+        self._plan_perch()
+        self.items = self._make_items()
+
+    # ------------------------------------------------------------------ disegno
+    def _make_items(self):
+        cv, c = self.cv, self.COL
+        mk = cv.create_polygon
+        it = {}
+        it["wing_far"] = mk(0, 0, 0, 0, 0, 0, fill=c["wing_far"], outline="")
+        it["tail"] = mk(0, 0, 0, 0, 0, 0, fill=c["tail"], outline="")
+        it["leg1"] = cv.create_line(0, 0, 0, 0, fill=c["leg"], width=2, capstyle="round")
+        it["leg2"] = cv.create_line(0, 0, 0, 0, fill=c["leg"], width=2, capstyle="round")
+        it["body"] = mk(*([0, 0] * len(self.BODY)), fill=c["body"], outline="", smooth=True)
+        it["belly"] = mk(*([0, 0] * len(self.BELLY)), fill=c["belly"], outline="", smooth=True)
+        it["head"] = mk(*([0, 0] * 9), fill=c["head"], outline="", smooth=True)
+        it["cheek"] = mk(*([0, 0] * 5), fill=c["cheek"], outline="", smooth=True)
+        it["beak"] = mk(0, 0, 0, 0, 0, 0, fill=c["beak"], outline="")
+        it["eye"] = mk(*([0, 0] * 6), fill=c["eye"], outline="", smooth=True)
+        it["wing"] = mk(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fill=c["wing"], outline="")
+        return it
+
+    def _tf(self, pts, bx, by):
+        """Dal disegno dell'uccellino alle coordinate dello schermo (schiaccia, inclina, gira, sposta)."""
+        s = self.SIZE
+        a = -self.pitch
+        ca, sa = math.cos(a), math.sin(a)
+        cx, cy = 0.0, -11.0
+        out = []
+        for px, py in pts:
+            py = py * self.squash if self.squash != 1.0 else py
+            dx, dy = px - cx, py - cy
+            rx, ry = cx + dx * ca - dy * sa, cy + dx * sa + dy * ca
+            out.append(bx + rx * self.face * s)
+            out.append(by + ry * s)
+        return out
+
+    @staticmethod
+    def _dir(a):
+        return -math.cos(a), -math.sin(a)
+
+    def _wing(self, phase, shoulder, length, fold):
+        """Ala: all'insù e all'ingiù secondo la fase del battito; la punta è un po' in ritardo sulla base."""
+        up, down = math.radians(78), math.radians(-48)
+        k = (math.sin(phase) + 1) / 2
+        th = down + (up - down) * k
+        k2 = (math.sin(phase - 0.75) + 1) / 2
+        tip = down + (up - down) * k2
+        sx, sy = shoulder
+        pts = []
+        for r, ang in ((0.0, th), (0.52, th + 0.38), (1.0, tip), (0.8, tip - 0.5), (0.46, th - 0.9)):
+            dx, dy = self._dir(ang)
+            pts.append((sx + dx * length * r, sy + dy * length * r - (1.5 if r == 0.52 else 0)))
+        if fold > 0:
+            pts = [(px + (fx - px) * fold, py + (fy - py) * fold) for (px, py), (fx, fy) in zip(pts, self.FOLDED)]
+        return pts
+
+    def draw(self):
+        cv, it = self.cv, self.items
+        bx, by = self.x, self.y + self.bob
+        wing = self._wing(self.phase, self.SHOULDER, 19.0, self.fold)
+        far = self._wing(self.phase + 0.45, (self.SHOULDER[0] + 2.5, self.SHOULDER[1] - 1.0), 17.5, self.fold)
+        tail_ang = math.radians(-8 + (0 if self.state == "perched" else 11) + 7 * math.sin(self.tail_flick * 14))
+        ca, sa = math.cos(tail_ang), math.sin(tail_ang)
+        px0, py0 = -8.0, -9.0
+        tail = [(px0 + (x - px0) * ca - (y - py0) * sa, py0 + (x - px0) * sa + (y - py0) * ca) for x, y in self.TAIL]
+        br = 1 + 0.018 * math.sin(self.clock * 2.4)  # il respiro, quando è fermo
+        body = [(x * br, y * br) for x, y in self.BODY] if self.state == "perched" else self.BODY
+        hx, hy = 10.0, -19.0 + self.dip * 4.0
+        head = [(hx + 5.6 * math.cos(a * math.pi / 4), hy + 5.4 * math.sin(a * math.pi / 4)) for a in range(8)]
+        head.append(head[0])
+        cheek = [(hx - 2, hy + 1.4), (hx + 1, hy + 3.6), (hx + 4, hy + 2.6), (hx + 2.5, hy + 0.6), (hx - 1, hy + 0.2)]
+        beak = [(hx + 4.8, hy - 1.4), (hx + 11.5, hy + 0.4), (hx + 4.8, hy + 2.0)]
+        ex, ey = hx + 2.3, hy - 1.4
+        eye = [(ex + 1.35 * math.cos(a * math.pi / 3), ey + 1.35 * math.sin(a * math.pi / 3)) for a in range(6)]
+        legs = self.legs
+
+        def seg(x):
+            return [(x, -3.0), (x - 0.6 * (1 - legs) - 0.4, -3.0 + 3.4 * legs)]
+        cv.coords(it["wing_far"], *self._tf(far, bx, by))
+        cv.coords(it["tail"], *self._tf(tail, bx, by))
+        for name, x in (("leg1", -1.5), ("leg2", 3.0)):
+            if legs < 0.12:
+                cv.itemconfigure(it[name], state="hidden")
+            else:
+                cv.itemconfigure(it[name], state="normal")
+                cv.coords(it[name], *self._tf(seg(x), bx, by))
+        cv.coords(it["body"], *self._tf(body, bx, by))
+        cv.coords(it["belly"], *self._tf(self.BELLY, bx, by))
+        cv.coords(it["head"], *self._tf(head, bx, by))
+        cv.coords(it["cheek"], *self._tf(cheek, bx, by))
+        cv.coords(it["beak"], *self._tf(beak, bx, by))
+        cv.coords(it["eye"], *self._tf(eye, bx, by))
+        cv.itemconfigure(it["eye"], state="hidden" if self.blink > 0 else "normal")
+        cv.coords(it["wing"], *self._tf(wing, bx, by))
+        for name in ("wing_far", "tail", "leg1", "leg2", "body", "belly", "head", "cheek", "beak", "eye", "wing"):
+            cv.tag_raise(it[name])
+
+    # ------------------------------------------------------------------ scelte
+    def _perch_point(self, index):
+        x0, x1, y = self.perches[index]
+        x = (x0 + x1) / 2 if x1 - x0 < 40 else self.rng.uniform(x0 + 14, x1 - 14)
+        return x, y + 1
+
+    def _pick_perch(self, avoid):
+        options = [i for i in range(len(self.perches)) if i != avoid] or [0]
+        return self.rng.choice(options)
+
+    def _via(self, tx, ty):
+        """Punto intermedio per far curvare il volo, invece di andare in linea retta."""
+        mx, my = (self.x + tx) / 2, (self.y + ty) / 2
+        d = math.hypot(tx - self.x, ty - self.y)
+        nx, ny = -(ty - self.y) / (d + 1e-6), (tx - self.x) / (d + 1e-6)
+        off = self.rng.uniform(-0.28, 0.28) * d - 12
+        return (min(max(mx + nx * off, 24), self.w - 24), min(max(my + ny * off, 30), self.h - 60))
+
+    def _plan_perch(self, avoid=None):
+        i = self._pick_perch(avoid if avoid is not None else self.last_perch)
+        self.target_perch = i
+        p = self._perch_point(i)
+        self.route = [self._via(*p), p]
+        self.after = "perch"
+
+    def call_to(self, x, y):
+        """Un clic: l'uccellino vola in quel punto, ci resta in aria 5 secondi, poi si posa altrove."""
+        x, y = min(max(x, 26), self.w - 26), min(max(y, 36), self.h - 40)
+        self.center = (x, y)
+        self.route = [self._via(x, y), (x, y)] if math.hypot(x - self.x, y - self.y) > 120 else [(x, y)]
+        self.after = "air"
+        if self.state in ("perched", "landing"):
+            self._take_off()
+        else:
+            self.state, self.t = "fly", 0.0
+
+    def _take_off(self):
+        self.state, self.t = "takeoff", 0.0
+
+    # ------------------------------------------------------------------ movimento
+    def _steer(self, tx, ty, dt, vmax, arrive, amax):
+        dx, dy = tx - self.x, ty - self.y
+        d = math.hypot(dx, dy) + 1e-6
+        speed = max(min(vmax, vmax * d / arrive), min(vmax, 26.0))
+        ax, ay = dx / d * speed - self.vx, dy / d * speed - self.vy
+        a = math.hypot(ax, ay)
+        lim = amax * dt
+        if a > lim:
+            ax, ay = ax / a * lim, ay / a * lim
+        self.vx += ax
+        self.vy += ay
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        return d
+
+    def _turn(self, dt):
+        """Si volta (la larghezza del disegno passa per lo zero, come in una vera giravolta)."""
+        self.face += (self.face_to - self.face) * min(1.0, 12 * dt)
+        if abs(self.face_to - self.face) < 0.03:
+            self.face = self.face_to
+
+    def _flap(self, dt, hz, amp_fold):
+        self.phase += 2 * math.pi * hz * dt
+        self.fold += (amp_fold - self.fold) * min(1.0, 14 * dt)
+
+    def _pitch_to(self, target, dt, rate=6.0):
+        self.pitch += (target - self.pitch) * min(1.0, rate * dt)
+
+    def update(self, dt):
+        dt = min(dt, 0.05)
+        self.clock += dt
+        self.t += dt
+        st = self.state
+        if st == "perched":
+            self._update_perched(dt)
+        elif st == "takeoff":
+            self._update_takeoff(dt)
+        elif st == "fly":
+            self._update_fly(dt)
+        elif st == "air":
+            self._update_air(dt)
+        elif st == "landing":
+            self._update_landing(dt)
+        if st != "perched" and abs(self.vx) > 28:
+            self.face_to = 1.0 if self.vx > 0 else -1.0
+        self._turn(dt)
+        # le zampe si ritraggono in volo e si allungano per posarsi
+        want = 1.0 if st in ("perched", "takeoff", "landing") else 0.0
+        if st == "landing":
+            want = 1.0 if self.t > 0.0 else 0.0
+        self.legs += (want - self.legs) * min(1.0, 8 * dt)
+        self.squash += (1.0 - self.squash) * min(1.0, 14 * dt)
+
+    def _update_perched(self, dt):
+        self.vx = self.vy = 0.0
+        self.bob = 0.0
+        self._flap(dt, 0.0, 1.0)
+        self.phase = 0.0
+        self._pitch_to(0.0, dt, 8.0)
+        if self.blink > 0:
+            self.blink -= dt
+        self.next_blink -= dt
+        if self.next_blink <= 0:
+            self.blink, self.next_blink = 0.13, self.rng.uniform(1.8, 5.5)
+        self.next_dip -= dt
+        if self.next_dip <= 0:
+            self.dip, self.next_dip = 1.0, self.rng.uniform(5, 11)
+        if self.dip > 0:
+            self.dip = max(0.0, self.dip - dt * 2.2)
+        self.next_turn -= dt
+        if self.next_turn <= 0:
+            self.face_to = -self.face_to
+            self.next_turn = self.rng.uniform(3.5, 8)
+            self.tail_flick = 0.45
+        if self.tail_flick > 0:
+            self.tail_flick = max(0.0, self.tail_flick - dt)
+        if self.t > self.stay:
+            self._plan_perch()
+            self._take_off()
+
+    def _update_takeoff(self, dt):
+        # si accuccia un attimo, poi salta e batte le ali
+        d = 0.16
+        self.bob = 0.0
+        if self.t < d:
+            self.squash = 1.0 - 0.14 * math.sin(math.pi * self.t / d)
+            self._flap(dt, 0.0, 0.7)
+            return
+        tx, ty = self.route[0]
+        dx, dy = tx - self.x, ty - self.y
+        n = math.hypot(dx, dy) + 1e-6
+        self.vx, self.vy = dx / n * 70, min(-95.0, dy / n * 70 - 70)
+        self.state, self.t = "fly", 0.0
+        self.cyc = 0.0
+
+    def _cruise(self, dt, speed):
+        """Battiti e planate alternati: il volo ondeggia come quello dei passeri."""
+        period, flap_time = 0.62, 0.42
+        self.cyc = (self.cyc + dt) % period
+        flapping = self.cyc < flap_time or speed < 90
+        if flapping:
+            self._flap(dt, 11.0 + min(speed, 220) / 60.0, 0.0)
+        else:
+            self.fold += (1.0 - self.fold) * min(1.0, 16 * dt)
+        target = -4.5 * math.sin(2 * math.pi * self.cyc / period - 0.5) * min(1.0, speed / 120.0)
+        self.bob += (target - self.bob) * min(1.0, 18 * dt)
+
+    def _update_fly(self, dt):
+        tx, ty = self.route[0]
+        final = len(self.route) == 1
+        vmax = 250.0 if not final else 220.0
+        d = self._steer(tx, ty, dt, vmax, 80.0 if final else 25.0, 620.0)
+        speed = math.hypot(self.vx, self.vy)
+        self._cruise(dt, speed)
+        self._pitch_to(max(-0.36, min(0.55, -math.atan2(self.vy, abs(self.vx) + 60) * 0.8)), dt)
+        if not final:
+            if d < 40:
+                self.route.pop(0)
+            return
+        if self.after == "perch" and d < 85:
+            self.state, self.t = "landing", 0.0
+        elif self.after == "air" and d < 14:
+            self.state, self.t = "air", 0.0
+            self.timer = self.AIR_TIME
+            self.seed = self.rng.uniform(0, 6.28)
+
+    def _update_air(self, dt):
+        """Cinque secondi in volo attorno al punto cliccato, sempre in movimento e senza fermarsi."""
+        self.timer -= dt
+        tt = self.clock + self.seed
+        cx, cy = self.center
+        gx = cx + 46 * math.sin(0.85 * tt) + 14 * math.sin(2.1 * tt)
+        gy = cy + 26 * math.sin(1.25 * tt + 0.8) + 8 * math.sin(2.7 * tt)
+        gx, gy = min(max(gx, 24), self.w - 24), min(max(gy, 34), self.h - 36)
+        self._steer(gx, gy, dt, 150.0, 30.0, 520.0)
+        self._flap(dt, 14.0, 0.0)
+        self.bob += (-2.2 * math.sin(self.phase * 0.5) - self.bob) * min(1.0, 12 * dt)
+        self._pitch_to(0.45 + max(-0.2, min(0.2, -self.vy / 300.0)), dt)
+        if self.timer <= 0:
+            self._plan_perch(self.last_perch)
+            self.state, self.t = "fly", 0.0
+
+    def _update_landing(self, dt):
+        i = self.target_perch
+        px, py = self.route[-1]
+        # frena avvicinandosi e batte le ali più forte, col petto in avanti
+        d = self._steer(px, py, dt, 170.0, 85.0, 700.0)
+        speed = math.hypot(self.vx, self.vy)
+        self._flap(dt, 15.0 if d > 12 else 12.0, 0.0)
+        self.bob += (-1.5 * math.sin(self.phase * 0.5) * min(1.0, d / 40) - self.bob) * min(1.0, 12 * dt)
+        self._pitch_to(0.75 if d > 8 else 0.2, dt, 9.0)
+        if d < 3.0 and speed < 38:
+            self.x, self.y, self.vx, self.vy = px, py, 0.0, 0.0
+            self.state, self.t = "perched", 0.0
+            self.last_perch = i
+            self.stay = self.rng.uniform(4.0, 9.0)
+            self.face_to = 1.0 if self.rng.random() < 0.5 else -1.0
+            self.squash = 0.9
+        elif self.t > 5.0:  # sicurezza: se qualcosa non va, si posa comunque
+            self.x, self.y = px, py
+            self.vx = self.vy = 0.0
+            self.state, self.t = "perched", 0.0
+            self.last_perch = i
+            self.stay = 5.0
+
+    stay = 3.0
+
+
+class PreviewWindow:
+    """Anteprima della qualità: originale e risultato affiancati, al 100%, in una cornice che si sposta
+    e si ridimensiona con il mouse. Il risultato è quello vero: stesso motore del ridimensionamento."""
+
+    THUMB_W, THUMB_H = 320, 240
+
+    def __init__(self, app, paths, settings, sizes):
+        self.app, self.root = app, app.root
+        self.paths = list(paths)
+        self.index = {p: i for i, p in enumerate(self.paths)}
+        self.sizes = dict(sizes)
+        self.s = settings
+        self.gen = 0                      # cambia quando cambiano le impostazioni: i vecchi calcoli si scartano
+        self.plan, self.exact, self.sample = {}, set(), set()
+        self.view = None
+        self.cur = None
+        self.token = 0
+        self.fx = self.fy = 0
+        self.fw, self.fh = 440, 330
+        self.rel = (0.5, 0.5)
+        self.vx = self.vy = 0             # spostamento nei riquadri quando la cornice è più grande di loro
+        self.split = None
+        self.low_path = None
+        self.sort_col, self.sort_rev = None, False
+        self.t_scale, self.t_off = 1.0, (0, 0)
+        self.drag = None
+        self.photos = {}
+        self.closed = False
+        self._pending = False
+        self.out = queue.Queue()
+        self.tasks = queue.Queue()
+        self.cancel = threading.Event()
+        self.batch_running = False
+        self.build_ui()
+        threading.Thread(target=self.view_worker, daemon=True).start()
+        self.refresh_rows()
+        self.update_totals()
+        first = self.tree.get_children()
+        if first:
+            self.tree.selection_set(first[0])
+        self.poll()
+
+    # ------------------------------------------------------------------ interfaccia
+    def build_ui(self):
+        win = self.win = tk.Toplevel(self.root)
+        win.title("Anteprima della qualità - %s" % APP_NAME)
+        win.geometry("1260x800")
+        win.minsize(1060, 700)
+        win.protocol("WM_DELETE_WINDOW", self.close)
+        win.columnconfigure(1, weight=1)
+        win.rowconfigure(0, weight=1)
+        win.bind("<FocusIn>", self.on_focus)
+        win.bind("<Escape>", lambda e: self.close())
+        for key, dx, dy in (("<Left>", -1, 0), ("<Right>", 1, 0), ("<Up>", 0, -1), ("<Down>", 0, 1)):
+            win.bind(key, lambda e, dx=dx, dy=dy: self.key_move(e, dx, dy))
+            win.bind("<Shift-%s>" % key[1:-1], lambda e, dx=dx * 10, dy=dy * 10: self.key_move(e, dx, dy))
+
+        # --- elenco
+        left = ttk.Frame(win, padding=(12, 12, 6, 6))
+        left.grid(row=0, column=0, sticky="ns")
+        left.rowconfigure(1, weight=1)
+        ttk.Label(left, text="Immagini da elaborare (%d)" % len(self.paths), font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, sticky="w", pady=(0, 6))
+        tf = ttk.Frame(left)
+        tf.grid(row=1, column=0, sticky="nsew")
+        tf.rowconfigure(0, weight=1)
+        cols = (("nome", "Nome", 150, "w"), ("prima", "Prima", 64, "e"), ("dopo", "Dopo", 68, "e"), ("qual", "Qualità", 74, "e"))
+        self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=16)
+        for key, title, width, anchor in cols:
+            self.tree.heading(key, text=title, command=lambda k=key: self.sort_by(k))
+            self.tree.column(key, width=width, anchor=anchor, stretch=(key == "nome"))
+        sb = ttk.Scrollbar(tf, orient="vertical", command=self.tree.yview)
+        self.tree.configure(yscrollcommand=sb.set)
+        self.tree.grid(row=0, column=0, sticky="nsew")
+        sb.grid(row=0, column=1, sticky="ns")
+        self.tree.tag_configure("sample", background="#fff4d6")
+        self.tree.tag_configure("low", foreground="#9a3412")
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
+        for i, p in enumerate(self.paths):
+            self.tree.insert("", "end", iid=str(i), values=(os.path.basename(p), "", "", ""))
+
+        bf = ttk.Frame(left)
+        bf.grid(row=2, column=0, sticky="ew", pady=(8, 4))
+        bf.columnconfigure((0, 1), weight=1, uniform="b")
+        self.btn_all = ttk.Button(bf, text="Calcola tutte", command=self.toggle_all)
+        self.btn_all.grid(row=0, column=0, sticky="ew", padx=(0, 4))
+        self.btn_sample = ttk.Button(bf, text="Controlla a campione", command=self.do_sample)
+        self.btn_sample.grid(row=0, column=1, sticky="ew", padx=(4, 0))
+        self.bar = ttk.Progressbar(left, mode="determinate")
+        self.bar.grid(row=3, column=0, sticky="ew", pady=(2, 2))
+        self.status = tk.StringVar(value="")
+        ttk.Label(left, textvariable=self.status, wraplength=330, justify="left", foreground="#444").grid(
+            row=4, column=0, sticky="w")
+        box = tk.Frame(left, bg="#fff", highlightbackground="#c9c9c9", highlightthickness=1)
+        box.grid(row=5, column=0, sticky="ew", pady=(8, 0))
+        self.lbl_before = tk.Label(box, bg="#fff", anchor="w", justify="left")
+        self.lbl_after = tk.Label(box, bg="#fff", anchor="w", justify="left", wraplength=320)
+        self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=320)
+        for w in (self.lbl_before, self.lbl_after, self.lbl_low):
+            w.pack(fill="x", padx=8, pady=1)
+
+        # --- parte destra
+        right = ttk.Frame(win, padding=(6, 12, 12, 6))
+        right.grid(row=0, column=1, sticky="nsew")
+        right.columnconfigure(0, weight=1)
+        right.rowconfigure(1, weight=1)
+
+        top = ttk.Frame(right)
+        top.grid(row=0, column=0, sticky="ew")
+        self.thumb = tk.Canvas(top, width=self.THUMB_W, height=self.THUMB_H, bg="#262626", highlightthickness=1,
+                               highlightbackground="#8a8a8a")
+        self.thumb.grid(row=0, column=0, rowspan=2, sticky="nw")
+        self.thumb.bind("<ButtonPress-1>", self.t_press)
+        self.thumb.bind("<B1-Motion>", self.t_drag)
+        self.thumb.bind("<Motion>", self.t_motion)
+        self.thumb.bind("<MouseWheel>", self.t_wheel)
+        self.thumb.bind("<Button-4>", lambda e: self.t_wheel(e, 1))
+        self.thumb.bind("<Button-5>", lambda e: self.t_wheel(e, -1))
+        ctl = ttk.Frame(top, padding=(16, 0, 0, 0))
+        ctl.grid(row=0, column=1, sticky="nw")
+        ttk.Label(ctl, text="Cornice di controllo (al 100%)", font=("Segoe UI", 10, "bold")).grid(
+            row=0, column=0, columnspan=8, sticky="w")
+        self.wvar, self.hvar = tk.StringVar(), tk.StringVar()
+        ttk.Label(ctl, text="Larghezza:").grid(row=1, column=0, sticky="w", pady=6)
+        sw = ttk.Spinbox(ctl, from_=8, to=30000, increment=10, textvariable=self.wvar, width=6, command=self.apply_fields)
+        sw.grid(row=1, column=1, padx=(4, 10))
+        ttk.Label(ctl, text="Altezza:").grid(row=1, column=2, sticky="w")
+        sh = ttk.Spinbox(ctl, from_=8, to=30000, increment=10, textvariable=self.hvar, width=6, command=self.apply_fields)
+        sh.grid(row=1, column=3, padx=(4, 4))
+        ttk.Label(ctl, text="px").grid(row=1, column=4, sticky="w")
+        ttk.Button(ctl, text="Pieno", width=8, command=self.frame_full).grid(row=2, column=0, pady=(0, 2), sticky="w")
+        ttk.Button(ctl, text="Centro", width=8, command=self.frame_center).grid(row=2, column=1, columnspan=2, sticky="w")
+        for w in (sw, sh):
+            w.bind("<Return>", lambda e: self.apply_fields())
+            w.bind("<FocusOut>", lambda e: self.apply_fields())
+        self.dims = tk.StringVar()
+        ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=2, column=3, columnspan=5, sticky="w", padx=(8, 0))
+        ttk.Label(ctl, wraplength=470, justify="left", foreground="#444", text=(
+            "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
+            "Ctrl + rotella cambia la dimensione, le frecce la spostano di un pixel (con Maiusc di dieci). "
+            "Nei riquadri qui sotto puoi trascinare l'immagine se la cornice è più grande.")).grid(
+            row=3, column=0, columnspan=8, sticky="w", pady=(6, 8))
+        ttk.Label(ctl, text="Visualizzazione", font=("Segoe UI", 10, "bold")).grid(row=4, column=0, columnspan=8, sticky="w")
+        self.vmode = tk.StringVar(value="same")
+        self.tend = tk.BooleanVar(value=False)
+        self.rb_same = ttk.Radiobutton(ctl, text="Stessa porzione: il risultato è ingrandito come l'originale",
+                                       variable=self.vmode, value="same", command=self.on_view_options)
+        self.rb_real = ttk.Radiobutton(ctl, text="Pixel reali del risultato (1 a 1)", variable=self.vmode,
+                                       value="real", command=self.on_view_options)
+        self.chk_tend = ttk.Checkbutton(ctl, text="Tendina: sovrapponi i due riquadri con una barra da trascinare",
+                                        variable=self.tend, command=self.on_view_options)
+        self.rb_same.grid(row=5, column=0, columnspan=8, sticky="w", pady=(2, 0))
+        self.rb_real.grid(row=6, column=0, columnspan=8, sticky="w")
+        self.chk_tend.grid(row=7, column=0, columnspan=8, sticky="w")
+
+        panes = ttk.Frame(right)
+        panes.grid(row=1, column=0, sticky="nsew", pady=(10, 0))
+        panes.columnconfigure((0, 1), weight=1, uniform="p")
+        panes.rowconfigure(1, weight=1)
+        self.hdr_o = tk.Label(panes, text="Originale", bg="#e3edf7", anchor="w", padx=10, font=("Segoe UI", 9, "bold"))
+        self.hdr_r = tk.Label(panes, text="Dopo l'elaborazione", bg="#e6f2e8", anchor="w", padx=10,
+                              font=("Segoe UI", 9, "bold"))
+        self.cv_o = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="fleur")
+        self.cv_r = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="fleur")
+        self.info_o, self.info_r = tk.StringVar(), tk.StringVar()
+        self.lbl_info_o = ttk.Label(panes, textvariable=self.info_o)
+        self.lbl_info_r = ttk.Label(panes, textvariable=self.info_r)
+        self.hdr_o.grid(row=0, column=0, sticky="ew", padx=(0, 6), ipady=3)
+        self.hdr_r.grid(row=0, column=1, sticky="ew", padx=(6, 0), ipady=3)
+        self.cv_o.grid(row=1, column=0, sticky="nsew", padx=(0, 6), pady=4)
+        self.cv_r.grid(row=1, column=1, sticky="nsew", padx=(6, 0), pady=4)
+        self.lbl_info_o.grid(row=2, column=0, sticky="w")
+        self.lbl_info_r.grid(row=2, column=1, sticky="w", padx=(6, 0))
+        for cv in (self.cv_o, self.cv_r):
+            cv.bind("<Configure>", lambda e: self.schedule_panes())
+            cv.bind("<ButtonPress-1>", self.p_press)
+            cv.bind("<B1-Motion>", self.p_drag)
+            cv.bind("<MouseWheel>", self.p_wheel)
+            cv.bind("<Button-4>", lambda e: self.p_wheel(e, 1))
+            cv.bind("<Button-5>", lambda e: self.p_wheel(e, -1))
+
+        # --- barra in basso
+        bottom = ttk.Frame(win, padding=(12, 6, 12, 10))
+        bottom.grid(row=1, column=0, columnspan=2, sticky="ew")
+        ttk.Button(bottom, text="Precedente", command=lambda: self.step(-1)).pack(side="left")
+        self.where = tk.StringVar()
+        ttk.Label(bottom, textvariable=self.where).pack(side="left", padx=10)
+        ttk.Button(bottom, text="Successiva", command=lambda: self.step(1)).pack(side="left")
+        ttk.Button(bottom, text="Chiudi", width=12, command=self.close).pack(side="right")
+        ttk.Label(bottom, foreground="#555", text="Le impostazioni sono quelle della finestra principale "
+                  "e si aggiornano da sole.").pack(side="right", padx=14)
+        self.show_message("Nessuna immagine")
+        self.draw_thumb()
+
+    # ------------------------------------------------------------------ elenco
+    def row_values(self, path):
+        e = self.plan.get(path)
+        after, qual = "—", "—"
+        if e:
+            size, scale, q, fmt = e
+            after = ("" if path in self.exact else "~") + fmt_size(size)
+            if fmt in LOSSY_SET:
+                qual = str(q)
+            if scale < 0.999:
+                qual = "%s · %d%%" % (qual if qual != "—" else "pixel", round(scale * 100))
+        return (os.path.basename(path), fmt_size(self.sizes.get(path, 0)), after, qual)
+
+    def row_tags(self, path):
+        tags = []
+        if path in self.sample:
+            tags.append("sample")
+        if path == self.low_path:
+            tags.append("low")
+        return tuple(tags)
+
+    def update_row(self, path):
+        iid = str(self.index[path])
+        self.tree.item(iid, values=self.row_values(path), tags=self.row_tags(path))
+
+    def refresh_rows(self):
+        for p in self.paths:
+            self.update_row(p)
+
+    def sort_by(self, col):
+        self.sort_rev = (not self.sort_rev) if self.sort_col == col else False
+        self.sort_col = col
+        big = float("inf")
+
+        def key(path):
+            e = self.plan.get(path)
+            if col == "nome":
+                return os.path.basename(path).lower()
+            if col == "prima":
+                return self.sizes.get(path, 0)
+            if col == "dopo":
+                return e[0] if e else big
+            return e[2] if e and e[3] in LOSSY_SET else big
+        order = sorted(self.paths, key=key, reverse=self.sort_rev)
+        for pos, p in enumerate(order):
+            self.tree.move(str(self.index[p]), "", pos)
+
+    def step(self, delta):
+        items = self.tree.get_children()
+        sel = self.tree.selection()
+        if not items:
+            return
+        pos = items.index(sel[0]) if sel else -1
+        new = items[min(max(pos + delta, 0), len(items) - 1)]
+        self.tree.selection_set(new)
+        self.tree.see(new)
+
+    def next_path(self):
+        items = self.tree.get_children()
+        sel = self.tree.selection()
+        if sel and sel[0] in items:
+            pos = items.index(sel[0])
+            if pos + 1 < len(items):
+                return self.paths[int(items[pos + 1])]
+        return None
+
+    def update_totals(self):
+        before_all = sum(self.sizes.get(p, 0) for p in self.paths)
+        self.lbl_before.configure(text="Peso totale prima: %s" % fmt_size(before_all))
+        known = [p for p in self.paths if p in self.plan]
+        if not known:
+            self.lbl_after.configure(text="Peso totale dopo: non ancora calcolato", fg="#444")
+            self.lbl_low.configure(text="")
+            return
+        after_known = sum(self.plan[p][0] for p in known)
+        before_known = sum(self.sizes.get(p, 0) for p in known) or 1
+        complete = len(known) == len(self.paths)
+        after = after_known if complete else after_known + after_known / before_known * (before_all - before_known)
+        txt = ("Totale dopo: %s" if complete else "Totale previsto (stima): %s") % fmt_size(after)
+        color = "#1e6b34"
+        if self.s["total"]:
+            txt += "  ·  limite %s" % fmt_size(self.s["total_bytes"])
+            if complete and after > self.s["total_bytes"]:
+                color = "#b42318"
+        self.lbl_after.configure(text=txt, fg=color)
+        lossy = [p for p in known if self.plan[p][3] in LOSSY_SET]
+        old = self.low_path
+        self.low_path = min(lossy, key=lambda p: (self.plan[p][2], -self.plan[p][1])) if lossy else None
+        if self.low_path:
+            self.lbl_low.configure(text="Qualità più bassa: %s (%d)" % (
+                os.path.basename(self.low_path), self.plan[self.low_path][2]))
+        else:
+            self.lbl_low.configure(text="")
+        for p in {old, self.low_path}:
+            if p:
+                self.update_row(p)
+
+    # ------------------------------------------------------------------ calcolo
+    def on_focus(self, event):
+        if event.widget is not self.win:
+            return
+        new = self.app.collect_settings(silent=True)
+        if new is not None and new != self.s:
+            self.apply_settings(new)
+
+    def apply_settings(self, new):
+        self.s = new
+        self.gen += 1
+        if self.batch_running:
+            self.cancel.set()
+        self.plan.clear()
+        self.exact.clear()
+        self.sample.clear()
+        self.low_path = None
+        self.refresh_rows()
+        self.update_totals()
+        self.status.set("Impostazioni aggiornate: i risultati sono stati ricalcolati.")
+        self.reload()
+
+    def on_select(self):
+        sel = self.tree.selection()
+        if not sel:
+            return
+        self.cur = self.paths[int(sel[0])]
+        self.reload()
+
+    def reload(self):
+        if self.cur is None:
+            return
+        self.token += 1
+        self.view = None
+        self.show_message("Calcolo in corso...")
+        items = self.tree.get_children()
+        pos = items.index(str(self.index[self.cur])) + 1 if str(self.index[self.cur]) in items else 0
+        self.where.set("Immagine %d di %d  -  %s" % (pos, len(self.paths), self.cur))
+        self.tasks.put((self.token, self.gen, self.cur, self.next_path(), dict(self.s)))
+
+    def view_worker(self):
+        while True:
+            task = self.tasks.get()
+            if task is None:
+                return
+            token, gen, path, nxt, s = task
+            if token != self.token or gen != self.gen:
+                continue
+            try:
+                entry = self.plan.get(path)
+                if entry is None:
+                    plan, errors = compute_plan([path], s, self.sizes)
+                    if path not in plan:
+                        raise RuntimeError(errors[0].split(": ", 1)[-1] if errors else "nessun risultato")
+                    entry = plan[path]
+                    self.out.put(("plan", gen, plan, not s["total"]))
+                payload = build_view(path, s, entry)
+                self.out.put(("view", token, path, entry, payload))
+            except Exception as e:
+                self.out.put(("error", token, friendly_error(e)))
+                continue
+            if nxt and nxt not in self.plan and token == self.token and gen == self.gen:  # prepara la successiva
+                try:
+                    plan, _ = compute_plan([nxt], s, self.sizes)
+                    self.out.put(("plan", gen, plan, not s["total"]))
+                except Exception:
+                    pass
+
+    def toggle_all(self):
+        if self.batch_running:
+            self.cancel.set()
+            self.status.set("Annullamento in corso...")
+            return
+        self.start_batch(self.paths, True)
+
+    def do_sample(self):
+        n = len(self.paths)
+        k = min(5, n)
+        idx = sorted({round(i * (n - 1) / (k - 1)) for i in range(k)}) if k > 1 else [0]
+        subset = [self.paths[i] for i in idx]
+        self.sample = set(subset)
+        for p in subset:
+            self.update_row(p)
+        self.start_batch(subset, not self.s["total"])
+        self.tree.selection_set(str(idx[0]))
+        self.tree.see(str(idx[0]))
+
+    def start_batch(self, subset, exact):
+        self.cancel.clear()
+        self.batch_running = True
+        self.btn_all.configure(text="Annulla calcolo")
+        self.btn_sample.configure(state="disabled")
+        self.bar.configure(value=0, maximum=1)
+        gen, s = self.gen, dict(self.s)
+
+        def report(kind, val):
+            if self.cancel.is_set():
+                raise Cancelled()
+            self.out.put(("batch", gen, kind, val))
+
+        def work():
+            try:
+                plan, errors = compute_plan(subset, s, self.sizes, report)
+                self.out.put(("batch_done", gen, plan, errors, exact, None))
+            except Cancelled:
+                self.out.put(("batch_done", gen, {}, [], exact, "cancelled"))
+            except Exception as e:
+                self.out.put(("batch_done", gen, {}, [], exact, friendly_error(e)))
+        threading.Thread(target=work, daemon=True).start()
+
+    def merge_plan(self, plan, exact):
+        for p, e in plan.items():
+            if p in self.exact and not exact:
+                continue
+            self.plan[p] = e
+            if exact:
+                self.exact.add(p)
+            self.update_row(p)
+        self.update_totals()
+
+    def poll(self):
+        if self.closed:
+            return
+        try:
+            while True:
+                m = self.out.get_nowait()
+                kind = m[0]
+                if kind == "plan":
+                    if m[1] == self.gen:
+                        self.merge_plan(m[2], m[3])
+                elif kind == "view":
+                    if m[1] == self.token:
+                        self.show_view(m[2], m[3], m[4])
+                elif kind == "error":
+                    if m[1] == self.token:
+                        self.show_message("Non è possibile mostrare l'anteprima:\n%s" % m[2])
+                elif kind == "batch":
+                    if m[1] == self.gen:
+                        if m[2] == "status":
+                            self.status.set(m[3])
+                        elif m[2] == "max":
+                            self.bar.configure(maximum=max(1, m[3]), value=0)
+                        elif m[2] == "progress":
+                            self.bar.configure(value=m[3])
+                elif kind == "batch_done":
+                    self.batch_done(*m[1:])
+        except queue.Empty:
+            pass
+        self.win.after(60, self.poll)
+
+    def batch_done(self, gen, plan, errors, exact, problem):
+        self.batch_running = False
+        self.btn_all.configure(text="Calcola tutte")
+        self.btn_sample.configure(state="normal")
+        self.bar.configure(value=0)
+        if gen != self.gen:
+            return
+        before = self.plan.get(self.cur)
+        self.merge_plan(plan, exact)
+        if problem == "cancelled":
+            self.status.set("Calcolo annullato.")
+        elif problem:
+            self.status.set("Calcolo non riuscito.")
+            messagebox.showwarning(APP_NAME, problem, parent=self.win)
+        else:
+            n = len(plan)
+            self.status.set("Calcolate %d immagini%s." % (n, "" if exact else " (stime)"))
+            if errors:
+                messagebox.showwarning(APP_NAME, "Alcune immagini non sono state elaborate:\n\n" + "\n".join(errors[:10]),
+                                       parent=self.win)
+        if self.cur and self.plan.get(self.cur) != before:
+            self.reload()
+
+    # ------------------------------------------------------------------ cornice
+    def set_frame(self, fx, fy, fw, fh):
+        v = self.view
+        if v is None:
+            return
+        W, H = v.orig.size
+        fw, fh = int(max(8, min(W, round(fw)))), int(max(8, min(H, round(fh))))
+        if fw * fh > PREVIEW_MAX_AREA:
+            r = math.sqrt(PREVIEW_MAX_AREA / (fw * fh))
+            fw, fh = int(fw * r), int(fh * r)
+        self.fw, self.fh = fw, fh
+        self.fx = int(min(max(0, round(fx)), W - fw))
+        self.fy = int(min(max(0, round(fy)), H - fh))
+        self.rel = ((self.fx + fw / 2) / W, (self.fy + fh / 2) / H)
+        self.vx = self.vy = 0
+        self.wvar.set(str(fw))
+        self.hvar.set(str(fh))
+        self.draw_thumb()
+        self.schedule_panes()
+
+    def apply_fields(self):
+        if self.view is None:
+            return
+        try:
+            w, h = int(float(self.wvar.get())), int(float(self.hvar.get()))
+        except ValueError:
+            self.wvar.set(str(self.fw))
+            self.hvar.set(str(self.fh))
+            return
+        if (w, h) != (self.fw, self.fh):
+            cx, cy = self.fx + self.fw / 2, self.fy + self.fh / 2
+            self.set_frame(cx - w / 2, cy - h / 2, w, h)
+
+    def frame_full(self):
+        if self.view:
+            W, H = self.view.orig.size
+            self.set_frame(0, 0, W, H)
+
+    def frame_center(self):
+        if self.view:
+            W, H = self.view.orig.size
+            self.set_frame((W - self.fw) / 2, (H - self.fh) / 2, self.fw, self.fh)
+
+    def key_move(self, event, dx, dy):
+        if self.view is None or not isinstance(self.win.focus_get(), tk.Canvas):
+            return
+        self.set_frame(self.fx + dx, self.fy + dy, self.fw, self.fh)
+
+    # --- miniatura
+    def show_view(self, path, entry, payload):
+        orig, res, box, size = payload
+        v = self.view = types.SimpleNamespace(path=path, orig=orig, res=res, box=box, size=size, entry=entry)
+        v.kx = res.width / max(1e-9, box[2] - box[0])
+        v.ky = res.height / max(1e-9, box[3] - box[1])
+        W, H = orig.size
+        sc = min(self.THUMB_W / W, self.THUMB_H / H)
+        tw, th = max(1, round(W * sc)), max(1, round(H * sc))
+        small = orig.resize((tw, th), Image.BILINEAR, reducing_gap=2.0)
+        self.t_scale = tw / W
+        self.t_off = ((self.THUMB_W - tw) // 2, (self.THUMB_H - th) // 2)
+        self.photos["thumb"] = ImageTk.PhotoImage(small)
+        self.dims.set("Immagine originale: %d × %d px" % (W, H))
+        full = self.fw >= W and self.fh >= H
+        cx, cy = self.rel[0] * W, self.rel[1] * H
+        fw, fh = (W, H) if full else (self.fw, self.fh)
+        self.view = v
+        self.set_frame(cx - fw / 2, cy - fh / 2, fw, fh)
+        self.split = None
+        self.info_o.set("%d × %d px  ·  %s\n" % (W, H, fmt_size(self.sizes.get(path, 0))))
+        plan = self.plan.get(path, entry)
+        size_b, scale, q, fmt = plan
+        before = max(1, self.sizes.get(path, 0))
+        txt = "%d × %d px  ·  %s" % (res.width, res.height, fmt_size(size_b))
+        if fmt in LOSSY_SET:
+            txt += "  ·  qualità %d" % q
+        else:
+            txt += "  ·  %s, senza perdita di qualità" % OUT_BY_FMT[fmt][0]
+        extra = []
+        if size_b < before:
+            extra.append("%d%% di peso in meno" % round(100 * (1 - size_b / before)))
+        if path not in self.exact:
+            extra.append("stima")
+        self.info_r.set(txt + "\n" + "  ·  ".join(extra))
+
+    def draw_thumb(self):
+        c = self.thumb
+        c.delete("all")
+        v = self.view
+        if v is None:
+            return
+        ox, oy = self.t_off
+        sc = self.t_scale
+        W, H = v.orig.size
+        c.create_image(ox, oy, image=self.photos["thumb"], anchor="nw")
+        l, t = ox + self.fx * sc, oy + self.fy * sc
+        r, b = l + self.fw * sc, t + self.fh * sc
+        x0, y0, x1, y1 = ox, oy, ox + W * sc, oy + H * sc
+        for rect in ((x0, y0, x1, t), (x0, b, x1, y1), (x0, t, l, b), (r, t, x1, b)):
+            if rect[2] > rect[0] and rect[3] > rect[1]:
+                c.create_rectangle(*rect, fill="black", stipple="gray50", outline="")
+        bx = v.box
+        if bx != (0, 0, W, H):  # modalità "riempi e ritaglia": area che resta nel risultato
+            c.create_rectangle(ox + bx[0] * sc, oy + bx[1] * sc, ox + bx[2] * sc, oy + bx[3] * sc,
+                               outline="#ffffff", dash=(3, 3))
+        c.create_rectangle(l, t, r, b, outline="#ff7a1a", width=2)
+        for hx, hy in ((l, t), (r, t), (l, b), (r, b), ((l + r) / 2, t), ((l + r) / 2, b), (l, (t + b) / 2), (r, (t + b) / 2)):
+            c.create_rectangle(hx - 3, hy - 3, hx + 3, hy + 3, fill="#ffffff", outline="#333333")
+
+    def t_hit(self, x, y):
+        ox, oy = self.t_off
+        sc = self.t_scale
+        l, t = ox + self.fx * sc, oy + self.fy * sc
+        r, b = l + self.fw * sc, t + self.fh * sc
+        m = 6
+        inx, iny = l - m <= x <= r + m, t - m <= y <= b + m
+        mode = ""
+        if abs(y - t) <= m and inx:
+            mode += "t"
+        elif abs(y - b) <= m and inx:
+            mode += "b"
+        if abs(x - l) <= m and iny:
+            mode += "l"
+        elif abs(x - r) <= m and iny:
+            mode += "r"
+        if mode:
+            return mode
+        return "move" if (l <= x <= r and t <= y <= b) else None
+
+    CURSORS = {"l": "size_we", "r": "size_we", "t": "size_ns", "b": "size_ns", "tl": "size_nw_se", "br": "size_nw_se",
+               "tr": "size_ne_sw", "bl": "size_ne_sw", "move": "fleur"}
+
+    def t_motion(self, e):
+        if self.view is None:
+            return
+        mode = self.t_hit(e.x, e.y)
+        key = "".join(sorted(mode, key="tblr".index)) if mode and mode != "move" else mode
+        key = {"lt": "tl", "rb": "br", "rt": "tr", "lb": "bl"}.get(key, key)
+        self.thumb.configure(cursor=self.CURSORS.get(key, "arrow"))
+
+    def t_press(self, e):
+        if self.view is None:
+            return
+        self.thumb.focus_set()
+        mode = self.t_hit(e.x, e.y)
+        sc = self.t_scale
+        if mode is None:  # clic fuori dalla cornice: la cornice si porta lì
+            ox, oy = self.t_off
+            self.set_frame((e.x - ox) / sc - self.fw / 2, (e.y - oy) / sc - self.fh / 2, self.fw, self.fh)
+            mode = "move"
+        self.drag = (mode, e.x, e.y, self.fx, self.fy, self.fw, self.fh)
+
+    def t_drag(self, e):
+        if self.view is None or not self.drag:
+            return
+        mode, sx, sy, fx, fy, fw, fh = self.drag
+        sc = self.t_scale
+        dx, dy = (e.x - sx) / sc, (e.y - sy) / sc
+        W, H = self.view.orig.size
+        if mode == "move":
+            self.set_frame(fx + dx, fy + dy, fw, fh)
+            return
+        l, t, r, b = fx, fy, fx + fw, fy + fh
+        if "l" in mode:
+            l = min(max(0, l + dx), r - 8)
+        if "r" in mode:
+            r = max(min(W, r + dx), l + 8)
+        if "t" in mode:
+            t = min(max(0, t + dy), b - 8)
+        if "b" in mode:
+            b = max(min(H, b + dy), t + 8)
+        self.set_frame(l, t, r - l, b - t)
+
+    def t_wheel(self, e, direction=None):
+        if self.view is None:
+            return
+        up = direction > 0 if direction is not None else e.delta > 0
+        f = 1.1 if up else 1 / 1.1
+        cx, cy = self.fx + self.fw / 2, self.fy + self.fh / 2
+        w, h = self.fw * f, self.fh * f
+        self.set_frame(cx - w / 2, cy - h / 2, w, h)
+
+    # ------------------------------------------------------------------ riquadri
+    def on_view_options(self):
+        tend = self.tend.get()
+        self.rb_same.configure(state="normal")
+        self.rb_real.configure(state="disabled" if tend else "normal")
+        if tend:
+            self.hdr_o.configure(text="Originale (a sinistra della barra)  ·  Dopo l'elaborazione (a destra)")
+            self.hdr_o.grid(columnspan=2, padx=0)
+            self.hdr_r.grid_remove()
+            self.cv_o.grid(columnspan=2, padx=0)
+            self.cv_r.grid_remove()
+            self.lbl_info_r.grid_remove()
+            self.cv_o.configure(cursor="sb_h_double_arrow")
+        else:
+            self.hdr_o.configure(text="Originale")
+            self.hdr_o.grid(columnspan=1, padx=(0, 6))
+            self.hdr_r.grid()
+            self.cv_o.grid(columnspan=1, padx=(0, 6))
+            self.cv_r.grid()
+            self.lbl_info_r.grid()
+            self.cv_o.configure(cursor="fleur")
+        self.split = None
+        self.vx = self.vy = 0
+        self.schedule_panes()
+
+    def show_message(self, text):
+        for cv in (self.cv_o, self.cv_r):
+            cv.delete("all")
+            cv.create_text(cv.winfo_width() // 2, cv.winfo_height() // 2, text=text, fill="#444", justify="center",
+                           width=max(100, cv.winfo_width() - 40))
+        self.info_o.set("")
+        self.info_r.set("")
+        self.thumb.delete("all")
+
+    def schedule_panes(self):
+        if not self._pending:
+            self._pending = True
+            self.win.after(12, self.draw_panes)
+
+    def put(self, cv, img, x=None, y=None):
+        w, h = cv.winfo_width(), cv.winfo_height()
+        photo = ImageTk.PhotoImage(img)
+        self.photos[str(cv)] = photo
+        x = (w - img.width) // 2 if x is None else x
+        y = (h - img.height) // 2 if y is None else y
+        cv.delete("all")
+        cv.create_image(x, y, image=photo, anchor="nw")
+        return x, y
+
+    def draw_panes(self):
+        self._pending = False
+        v = self.view
+        if v is None or self.closed:
+            return
+        tend = self.tend.get()
+        real = self.vmode.get() == "real" and not tend
+        pw, ph = max(1, self.cv_o.winfo_width() - 2), max(1, self.cv_o.winfo_height() - 2)
+        fx, fy, fw, fh = self.fx, self.fy, self.fw, self.fh
+        bx, by = v.box[0], v.box[1]
+        vw, vh = min(pw, fw), min(ph, fh)
+        self.vx = min(max(self.vx, 0), max(0, fw - vw))
+        self.vy = min(max(self.vy, 0), max(0, fh - vh))
+        X0, Y0 = fx + self.vx, fy + self.vy
+        reg = (X0, Y0, X0 + vw, Y0 + vh)
+        o_img = render_region(v.orig, 0, 0, 1, 1, reg, 1, 1)
+        if tend:
+            r_img = render_region(v.res, bx, by, v.kx, v.ky, reg, 1, 1)
+            split = vw // 2 if self.split is None else min(max(self.split, 0), vw)
+            self.split = split
+            comp = o_img.copy()
+            if split < vw:
+                comp.paste(r_img.crop((split, 0, vw, vh)), (split, 0))
+            x, y = self.put(self.cv_o, comp)
+            self.cv_o.create_line(x + split, y, x + split, y + vh, fill="#ff7a1a", width=2)
+            cy = y + vh // 2
+            self.cv_o.create_oval(x + split - 9, cy - 9, x + split + 9, cy + 9, fill="#ff7a1a", outline="#ffffff", width=2)
+            self.split_x0 = x
+            return
+        self.put(self.cv_o, o_img)
+        zx, zy = (v.kx, v.ky) if real else (1.0, 1.0)
+        rw, rh = min(pw, max(1, round(fw * zx))), min(ph, max(1, round(fh * zy)))
+        rx0 = fx + min(self.vx, max(0.0, fw - rw / zx))
+        ry0 = fy + min(self.vy, max(0.0, fh - rh / zy))
+        r_img = render_region(v.res, bx, by, v.kx, v.ky, (rx0, ry0, rx0 + rw / zx, ry0 + rh / zy), zx, zy)
+        self.put(self.cv_r, r_img)
+
+    def p_press(self, e):
+        self.cv_o.focus_set() if e.widget is self.cv_o else self.cv_r.focus_set()
+        mode = "pan"
+        if self.tend.get() and self.view is not None and self.split is not None:
+            if abs(e.x - (self.split_x0 + self.split)) <= 12:
+                mode = "split"
+        self.drag = (mode, e.x, e.y, self.vx, self.vy, e.widget)
+
+    def p_drag(self, e):
+        if self.view is None or not self.drag or self.drag[0] not in ("pan", "split"):
+            return
+        mode, sx, sy, vx, vy, widget = self.drag
+        if mode == "split":
+            self.split = e.x - self.split_x0
+        else:
+            real = self.vmode.get() == "real" and not self.tend.get() and widget is self.cv_r
+            zx, zy = (self.view.kx, self.view.ky) if real else (1.0, 1.0)
+            self.vx = vx - (e.x - sx) / zx
+            self.vy = vy - (e.y - sy) / zy
+        self.schedule_panes()
+
+    def p_wheel(self, e, direction=None):
+        up = direction > 0 if direction is not None else e.delta > 0
+        step = 60 if up else -60
+        if e.state & 0x1:
+            self.vx -= step
+        else:
+            self.vy -= step
+        self.schedule_panes()
+
+    # ------------------------------------------------------------------ chiusura
+    def close(self):
+        if self.closed:
+            return
+        self.closed = True
+        self.cancel.set()
+        self.tasks.put(None)
+        self.app.preview = None
+        self.win.destroy()
+
+    def alive(self):
+        return not self.closed
+
+
 def run_selftest(log_path):
     """Prova automatica dell'eseguibile (la usa GitHub dopo averlo creato):
     ridimensionamento, limiti di peso, tutti i formati di uscita e trascinamento dei file."""
@@ -1970,6 +3270,48 @@ def run_selftest(log_path):
         n, err, info, _ = process_all(jobs, dict(base, total=True, total_bytes=150 * 1024, suffix="_b"))
         tot = sum(os.path.getsize(os.path.join(out, f)) for f in os.listdir(out) if "_b" in f)
         check("peso totale 150 KB: %s" % info, n == len(jobs) and not err and tot <= 150 * 1024)
+        # anteprima: il calcolo a secco deve dare gli stessi pesi dell'elaborazione vera
+        try:
+            paths = [j[0] for j in jobs]
+            sizes = {pth: os.path.getsize(pth) for pth in paths}
+            tot_s = dict(base, total=True, total_bytes=150 * 1024)
+            plan, perr = compute_plan(paths, tot_s, sizes)
+            check("anteprima: calcolo a secco uguale all'elaborazione vera (%d byte)" % tot,
+                  not perr and sum(e[0] for e in plan.values()) == tot)
+            orig, res, box, _ = build_view(paths[0], tot_s, plan[paths[0]])
+            part = render_region(res, box[0], box[1], res.width / (box[2] - box[0]), res.height / (box[3] - box[1]),
+                                 (100, 100, 300, 250), 1, 1)
+            check("anteprima: originale %s, risultato %s, porzione %s" % (orig.size, res.size, part.size),
+                  orig.size == (1600, 1200) and res.width <= 800 and part.size == (200, 150))
+
+            def stop(kind, val):
+                raise Cancelled()
+            try:
+                compute_plan(paths, tot_s, sizes, stop)
+                check("anteprima: annullamento del calcolo", False)
+            except Cancelled:
+                check("anteprima: annullamento del calcolo", True)
+        except Exception as e:
+            check("anteprima: %s" % e, False)
+        try:  # visualizzazione e uccellino della finestra Informazioni (servono uno schermo e Tk)
+            r = tk.Tk()
+            r.withdraw()
+            ImageTk.PhotoImage(Image.new("RGB", (8, 8)), master=r)
+            c = tk.Canvas(r, width=680, height=470)
+            c.pack()
+            bird = Bird(c, [(200, 480, 40), (260, 420, 90), (140, 540, 130)], (680, 470), random.Random(1))
+            seen, bounds = set(), True
+            for step_no in range(1200):
+                if step_no == 400:
+                    bird.call_to(500, 380)
+                bird.update(0.04)
+                bird.draw()
+                seen.add(bird.state)
+                bounds = bounds and -80 < bird.x < 760 and -60 < bird.y < 540
+            r.destroy()
+            check("uccellino: stati %s" % ", ".join(sorted(seen)), bounds and {"perched", "fly", "landing", "air"} <= seen)
+        except Exception as e:
+            check("anteprima e uccellino (Tk): %s" % e, False)
         small = img.resize((64, 48))
         for label, fmt, _ext, _q, _a in OUT_FORMATS:
             try:
