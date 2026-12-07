@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.5 beta"
+APP_VERSION = "0.10.6 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,10 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.5 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.6 beta - 7 dicembre 2026
+- Finestra "È disponibile una nuova versione": corretti i titoli delle novità, che mostravano lettere accentate rovinate ("NovitÃ " al posto di "Novità").
+
+## 0.10.5 beta - 7 dicembre 2026
 - I campi del peso massimo (per immagine e totale) e della qualità non possono più scendere a zero: con le frecce non vanno sotto 1 e, se scrivi un valore troppo basso, viene portato al minimo consentito (5 KB, 0,1 MB, qualità 1).
 
 ## 0.10.4 beta - 7 dicembre 2026
@@ -247,7 +250,7 @@ def fetch_releases():
         out.append({
             "version": parse_version(tag),
             "label": tag.lstrip("vV").replace("-", " "),
-            "notes": re.split(r"(?m)^---\s*$", rel.get("body") or "")[0].strip(),
+            "notes": fix_mojibake(re.split(r"(?m)^---\s*$", rel.get("body") or "")[0].strip()),
             "url": rel.get("html_url") or RELEASES_URL,
             "date": italian_date(rel.get("published_at") or ""),
             "exe": exe.get("browser_download_url"),
@@ -294,6 +297,30 @@ def fetch_latest_via_web():
         "exe_size": 0,
         "sha": base + EXE_ASSET + ".sha256",
     }]
+
+
+def fix_mojibake(text):
+    """Ripara i testi con le lettere accentate rovinate (per esempio "NovitÃ " al posto di "Novità"),
+    anche se il guasto è stato applicato più volte."""
+    def back(t):
+        out = bytearray()
+        for ch in t:
+            try:
+                out += ch.encode("cp1252")
+            except UnicodeEncodeError:
+                out += ch.encode("latin-1")
+        return bytes(out).decode("utf-8")
+    for _ in range(5):
+        if not re.search("[\u00c2\u00c3\u00e2][\u0080-\u00bf\u0192\u2018-\u203a\u20ac\u0152\u0153\u0160\u0161\u017d\u017e\u0178\u02c6\u02dc\u2122]?", text):
+            break
+        try:
+            fixed = back(text)
+        except (UnicodeError, ValueError):
+            break
+        if fixed == text:
+            break
+        text = fixed
+    return text
 
 
 def newer_releases():
