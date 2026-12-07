@@ -171,7 +171,6 @@ jobs:
             --jq "(.isDraft == false) and ([.assets[] | select(.name == \"RidimensionaImmagini.exe\" and .size == $size)] | length == 1)" | grep -q true
 
       - name: Allinea le note delle versioni 0.10 e successive alle Novità del programma
-        if: steps.check.outputs.nuova == 'si'
         shell: python
         env:
           GH_TOKEN: ${{ github.token }}
@@ -193,8 +192,11 @@ jobs:
               if v < (0, 10, 0) or v not in sections or rel.get("draft"):
                   continue
               body = (rel.get("body") or "").replace("\r\n", "\n")
-              m = re.match(r"(## Novità della versione [^\n]*\n\n)(.*?)(\n\n(?:Tempo di apertura|### |---))", body, re.S)
-              if not m or m.group(2).strip() == sections[v]:
+              m = re.match(r"(## [^\n]*\n\n)(.*?)(\n\n(?:Tempo di apertura|### |---))", body, re.S)
+              if not m:
+                  print("Formato note non riconosciuto:", rel["tag_name"])
+                  continue
+              if m.group(2).strip() == sections[v]:
                   continue
               notes = m.group(1) + sections[v] + body[m.end(2):]
               open("note_corrette.md", "w", encoding="utf-8").write(notes)
