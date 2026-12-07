@@ -20,7 +20,7 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 - **Peso dei file**: peso massimo per ogni immagine e/o peso massimo totale di tutte le immagini, con scelta
   automatica della qualità.
 - **Anteprima della qualità**: originale e risultato affiancati al 100%, in una cornice che si sposta e si
-  ridimensiona con il mouse, per vedere prima di salvare quanto si perde (modalità affiancata o a tendina).
+  ridimensiona con il mouse, per vedere prima di salvare quanto si perde (riquadri affiancati).
 - **Molti formati**: JPEG, PNG, HEIC/HEIF (iPhone), WebP, AVIF, TIFF, BMP, GIF, JPEG 2000, PSD e altri.
 - **Aggiornamenti automatici** e guida completa (tasto F1).
 

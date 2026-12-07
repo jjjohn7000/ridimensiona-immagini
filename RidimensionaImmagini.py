@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.1 beta"
+APP_VERSION = "0.10.2 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,12 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.1 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.2 beta - 7 dicembre 2026
+- Anteprima della qualità: si apre automaticamente a destra della finestra principale, alla stessa altezza, e la segue quando la sposti.
+- Anteprima della qualità: tolta la scelta "Visualizzazione": i due riquadri mostrano sempre la stessa porzione. Il pulsante "Riporta al 100%" rimette la cornice a grandezza 1:1 e si riattiva appena la cambi.
+- Anteprima della qualità: all'apertura mostra un ritaglio al 100%; se ingrandisci il rettangolo, i due riquadri mostrano tutto il suo contenuto (anche l'intera immagine).
+
+## 0.10.1 beta - 7 dicembre 2026
 - Anteprima della qualità: se la cornice di controllo è più grande dei riquadri, i due riquadri si adattano e mostrano tutta la porzione (lo zoom è indicato sotto ciascuno); con la cornice più piccola restano al 100%. Nuovo pulsante "Al 100%".
 - Anteprima della qualità: se cambi i valori nella finestra principale, l'anteprima si aggiorna subito, senza bisogno di tornarci sopra.
 
@@ -582,9 +587,9 @@ Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della
 - L'elenco a sinistra indica, per ogni immagine, il peso prima, il peso dopo e la qualità usata (se i pixel sono ridotti, anche la percentuale). Il segno ~ indica una stima. Clicca sulle intestazioni per ordinare, per esempio per qualità: la più bassa è scritta in rosso.
 - "Calcola tutte" calcola l'intero gruppo, con barra di avanzamento e possibilità di annullare; poi pesi e totale sono quelli esatti. Con il peso massimo totale, prima di questo calcolo ogni immagine ha una stima proporzionale al suo peso.
 - "Controlla a campione" calcola solo cinque immagini distribuite nell'elenco (in giallo): una verifica rapida con molte immagini.
-- Cornice di controllo: sulla miniatura trascina la cornice per spostarla, i bordi e gli angoli per ridimensionarla, oppure scrivi larghezza e altezza in pixel. Ctrl + rotella cambia la dimensione, le frecce spostano di un pixel (con Maiusc di dieci). "Pieno" la estende a tutta l'immagine, "Centro" la riporta al centro, "Al 100%" la rende grande quanto i riquadri. Passando da un'immagine all'altra la cornice resta nello stesso punto.
+- Cornice di controllo: sulla miniatura trascina la cornice per spostarla, i bordi e gli angoli per ridimensionarla, oppure scrivi larghezza e altezza in pixel. Ctrl + rotella cambia la dimensione, le frecce spostano di un pixel (con Maiusc di dieci). "Pieno" la estende a tutta l'immagine, "Centro" la riporta al centro, "Riporta al 100%" la rende grande quanto i riquadri (pulsante attivo solo dopo aver cambiato la cornice). Passando da un'immagine all'altra la cornice resta nello stesso punto.
 - I due riquadri mostrano la porzione dentro la cornice: a sinistra l'originale, a destra il risultato. Se la porzione sta nei riquadri, è al 100% (un pixel dell'originale = un pixel dello schermo); se la cornice è più grande, l'immagine viene ridotta per starci tutta e sotto ogni riquadro compare lo zoom. Per vedere i singoli pixel al 100% basta rimpicciolire la cornice o allargare la finestra.
-- "Stessa porzione": il risultato viene ingrandito per corrispondere all'originale, così i dettagli si confrontano facilmente. "Pixel reali": il risultato è mostrato 1 a 1, più piccolo se i pixel sono ridotti.
+- I due riquadri mostrano sempre la stessa porzione: se il risultato ha meno pixel dell'originale, viene ingrandito per corrispondere, così i dettagli si confrontano facilmente.
 - Con "Riempi e ritaglia", una linea tratteggiata sulla miniatura indica la parte che resta nel risultato.
 - Se cambi le impostazioni nella finestra principale, l'anteprima si aggiorna da sola quando ci torni. Se aggiungi o togli immagini, riapri l'anteprima.
 
@@ -2492,6 +2497,9 @@ class PreviewWindow:
         self.fw, self.fh = 400, 320
         self.rel = (0.5, 0.5)
         self.base_o = self.base_r = ""
+        self.main_pos = (0, 0)
+        self.follow_id = None
+        self.autofit = True               # finché non la tocchi, la cornice è grande quanto i riquadri (100%)
         self.low_path = None
         self.sort_col, self.sort_rev = None, False
         self.t_scale, self.t_off = 1.0, (0, 0)
@@ -2518,8 +2526,7 @@ class PreviewWindow:
     def build_ui(self):
         win = self.win = tk.Toplevel(self.root)
         win.title("Anteprima della qualità - %s" % APP_NAME)
-        win.geometry("1260x800")
-        win.minsize(1060, 700)
+        win.minsize(1040, 700)
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.columnconfigure(1, weight=1)
         win.rowconfigure(0, weight=1)
@@ -2537,7 +2544,7 @@ class PreviewWindow:
         tf = ttk.Frame(left)
         tf.grid(row=1, column=0, sticky="nsew")
         tf.rowconfigure(0, weight=1)
-        cols = (("nome", "Nome", 150, "w"), ("prima", "Prima", 64, "e"), ("dopo", "Dopo", 68, "e"), ("qual", "Qualità", 74, "e"))
+        cols = (("nome", "Nome", 112, "w"), ("prima", "Prima", 60, "e"), ("dopo", "Dopo", 64, "e"), ("qual", "Qualità", 66, "e"))
         self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=16)
         for key, title, width, anchor in cols:
             self.tree.heading(key, text=title, command=lambda k=key: self.sort_by(k))
@@ -2605,25 +2612,18 @@ class PreviewWindow:
         btns.grid(row=2, column=0, columnspan=3, pady=(0, 2), sticky="w")
         ttk.Button(btns, text="Pieno", width=7, command=self.frame_full).pack(side="left")
         ttk.Button(btns, text="Centro", width=7, command=self.frame_center).pack(side="left", padx=4)
-        ttk.Button(btns, text="Al 100%", width=8, command=self.frame_fit).pack(side="left")
+        self.btn_fit = ttk.Button(btns, text="Riporta al 100%", width=15, command=self.frame_fit)
+        self.btn_fit.pack(side="left")
         for w in (sw, sh):
             w.bind("<Return>", lambda e: self.apply_fields())
             w.bind("<FocusOut>", lambda e: self.apply_fields())
         self.dims = tk.StringVar()
         ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=2, column=3, columnspan=5, sticky="w", padx=(8, 0))
-        ttk.Label(ctl, wraplength=470, justify="left", foreground="#444", text=(
+        ttk.Label(ctl, wraplength=360, justify="left", foreground="#444", text=(
             "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
             "Ctrl + rotella cambia la dimensione, le frecce la spostano di un pixel (con Maiusc di dieci). "
             "Se la cornice è più grande dei riquadri, l'immagine si riduce per starci tutta: lo zoom è indicato sotto.")).grid(
             row=3, column=0, columnspan=8, sticky="w", pady=(6, 8))
-        ttk.Label(ctl, text="Visualizzazione", font=("Segoe UI", 10, "bold")).grid(row=4, column=0, columnspan=8, sticky="w")
-        self.vmode = tk.StringVar(value="same")
-        self.rb_same = ttk.Radiobutton(ctl, text="Stessa porzione: il risultato è ingrandito come l'originale",
-                                       variable=self.vmode, value="same", command=self.on_view_options)
-        self.rb_real = ttk.Radiobutton(ctl, text="Pixel reali del risultato (1 a 1)", variable=self.vmode,
-                                       value="real", command=self.on_view_options)
-        self.rb_same.grid(row=5, column=0, columnspan=8, sticky="w", pady=(2, 0))
-        self.rb_real.grid(row=6, column=0, columnspan=8, sticky="w")
 
         panes = ttk.Frame(right)
         panes.grid(row=1, column=0, sticky="nsew", pady=(10, 0))
@@ -2658,6 +2658,36 @@ class PreviewWindow:
                   "e si aggiornano da sole.").pack(side="right", padx=14)
         self.show_message("Nessuna immagine")
         self.draw_thumb()
+        self.place_right()
+
+    def place_right(self):
+        """Mette la finestra a destra di quella principale, alla stessa altezza, e la fa seguire
+        quando la finestra principale viene spostata."""
+        root, win = self.root, self.win
+        root.update_idletasks()
+        rx, ry = root.winfo_x(), root.winfo_y()
+        border = max(0, root.winfo_rootx() - rx)
+        outer_w = root.winfo_width() + 2 * border
+        outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        width = min(sw, 1260, max(1040, sw - (rx + outer_w) - 8))
+        height = min(max(outer_h, 720), sh - 60)
+        x = rx + outer_w + 2
+        if x + width > sw:          # non c'è tutto lo spazio a destra: si sovrappone il minimo indispensabile
+            x = max(0, sw - width)
+        y = max(0, min(ry, sh - height - 40))
+        win.geometry("%dx%d+%d+%d" % (width, height, x, y))
+        self.main_pos = (rx, ry)
+        self.follow_id = root.bind("<Configure>", self.on_main_configure, add="+")
+
+    def on_main_configure(self, event):
+        if event.widget is not self.root or self.closed:
+            return
+        x, y = self.root.winfo_x(), self.root.winfo_y()
+        dx, dy = x - self.main_pos[0], y - self.main_pos[1]
+        if dx or dy:
+            self.main_pos = (x, y)
+            self.win.geometry("+%d+%d" % (self.win.winfo_x() + dx, self.win.winfo_y() + dy))
 
     # ------------------------------------------------------------------ elenco
     def row_values(self, path):
@@ -2939,8 +2969,9 @@ class PreviewWindow:
             self.reload()
 
     # ------------------------------------------------------------------ cornice
-    def set_frame(self, fx, fy, fw, fh):
+    def set_frame(self, fx, fy, fw, fh, auto=False):
         v = self.view
+        self.autofit = auto
         if v is None:
             return
         W, H = v.orig.size
@@ -2952,6 +2983,7 @@ class PreviewWindow:
         self.fx = int(min(max(0, round(fx)), W - fw))
         self.fy = int(min(max(0, round(fy)), H - fh))
         self.rel = ((self.fx + fw / 2) / W, (self.fy + fh / 2) / H)
+        self.btn_fit.configure(state="disabled" if auto else "normal")
         self.wvar.set(str(fw))
         self.hvar.set(str(fh))
         self.draw_thumb()
@@ -2980,7 +3012,7 @@ class PreviewWindow:
         if self.view:
             cx, cy = self.fx + self.fw / 2, self.fy + self.fh / 2
             w, h = max(8, self.cv_o.winfo_width() - 2), max(8, self.cv_o.winfo_height() - 2)
-            self.set_frame(cx - w / 2, cy - h / 2, w, h)
+            self.set_frame(cx - w / 2, cy - h / 2, w, h, auto=True)
 
     def frame_center(self):
         if self.view:
@@ -3010,7 +3042,7 @@ class PreviewWindow:
         cx, cy = self.rel[0] * W, self.rel[1] * H
         fw, fh = (W, H) if full else (self.fw, self.fh)
         self.view = v
-        self.set_frame(cx - fw / 2, cy - fh / 2, fw, fh)
+        self.set_frame(cx - fw / 2, cy - fh / 2, fw, fh, auto=self.autofit)
         self.base_o = "%d × %d px  ·  %s" % (W, H, fmt_size(self.sizes.get(path, 0)))
         plan = self.plan.get(path, entry)
         size_b, scale, q, fmt = plan
@@ -3126,9 +3158,6 @@ class PreviewWindow:
         self.set_frame(cx - w / 2, cy - h / 2, w, h)
 
     # ------------------------------------------------------------------ riquadri
-    def on_view_options(self):
-        self.schedule_panes()
-
     def show_message(self, text):
         for cv in (self.cv_o, self.cv_r):
             cv.delete("all")
@@ -3160,8 +3189,12 @@ class PreviewWindow:
         v = self.view
         if v is None or self.closed:
             return
-        real = self.vmode.get() == "real"
         pw, ph = max(1, self.cv_o.winfo_width() - 2), max(1, self.cv_o.winfo_height() - 2)
+        if self.autofit and pw > 20 and ph > 20 and (self.fw, self.fh) != (min(pw, v.orig.width), min(ph, v.orig.height)):
+            # cornice non toccata: segue le dimensioni dei riquadri, così la porzione resta al 100%
+            cx, cy = self.fx + self.fw / 2, self.fy + self.fh / 2
+            self.set_frame(cx - pw / 2, cy - ph / 2, pw, ph, auto=True)
+            return
         fx, fy, fw, fh = self.fx, self.fy, self.fw, self.fh
         bx, by = v.box[0], v.box[1]
         reg = (fx, fy, fx + fw, fy + fh)
@@ -3169,15 +3202,11 @@ class PreviewWindow:
         self.lbl_info_r.configure(wraplength=pw)
         zo = min(1.0, pw / fw, ph / fh)
         self.put(self.cv_o, render_region(v.orig, 0, 0, 1, 1, reg, zo, zo))
-        if real:   # pixel del risultato: 1 a 1 se ci stanno, altrimenti ridotti
-            zr = min(1.0, pw / max(1.0, fw * v.kx), ph / max(1.0, fh * v.ky))
-            zx, zy = v.kx * zr, v.ky * zr
-        else:      # stessa porzione, stesso ingrandimento dell'originale
-            zr, zx, zy = zo, zo, zo
+        zx = zy = zo   # stessa porzione dell'originale, stesso ingrandimento
         self.put(self.cv_r, render_region(v.res, bx, by, v.kx, v.ky, reg, zx, zy))
         self.info_o.set("%s\nzoom %d%%" % (self.base_o, round(zo * 100)))
-        zres = zr if real else zo / max(v.kx, 1e-9)   # ingrandimento rispetto ai pixel del risultato
-        same = "" if real or abs(v.kx - 1) < 0.001 else " (stessa porzione dell'originale)"
+        zres = zo / max(v.kx, 1e-9)   # ingrandimento rispetto ai pixel del risultato
+        same = "" if abs(v.kx - 1) < 0.001 else " (stessa porzione dell'originale)"
         self.info_r.set("%s\nzoom %d%%%s" % (self.base_r, round(zres * 100), same))
 
     # ------------------------------------------------------------------ chiusura
@@ -3185,6 +3214,10 @@ class PreviewWindow:
         if self.closed:
             return
         self.closed = True
+        try:
+            self.root.unbind("<Configure>", self.follow_id)
+        except Exception:
+            pass
         self.cancel.set()
         self.tasks.put(None)
         self.app.preview = None
