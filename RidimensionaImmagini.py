@@ -28,6 +28,7 @@ import urllib.request
 import webbrowser
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
+from tkinter import font as tkfont
 
 from PIL import Image, ImageOps, ImageTk, features
 
@@ -97,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10 beta"
+APP_VERSION = "0.10.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -110,11 +111,14 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.1 beta - 7 dicembre 2026
+- Anteprima della qualità: se la cornice di controllo è più grande dei riquadri, i due riquadri si adattano e mostrano tutta la porzione (lo zoom è indicato sotto ciascuno); con la cornice più piccola restano al 100%. Nuovo pulsante "Al 100%".
+- Anteprima della qualità: se cambi i valori nella finestra principale, l'anteprima si aggiorna subito, senza bisogno di tornarci sopra.
+
+## 0.10 beta - 7 dicembre 2026
 - Nuova "Anteprima della qualità" (pulsante accanto a "Ridimensiona" e voce nel menu File): mostra l'originale e il risultato affiancati, al 100%, in una cornice che si sposta e si ridimensiona con il mouse, fino a coprire l'immagine intera.
-- Il risultato mostrato è quello vero, calcolato con le impostazioni attuali (pixel, peso per immagine, peso totale, formato). Tre modi di vederlo: stessa porzione ingrandita come l'originale, pixel reali del risultato, tendina con barra da trascinare.
+- Il risultato mostrato è quello vero, calcolato con le impostazioni attuali (pixel, peso per immagine, peso totale, formato). Due modi di vederlo: stessa porzione ingrandita come l'originale, oppure pixel reali del risultato.
 - Elenco delle immagini con peso prima e dopo e qualità usata, ordinabile. "Calcola tutte" dà i valori esatti di tutto il gruppo, "Controlla a campione" una verifica rapida su cinque immagini.
-- Nella finestra "Informazioni su", più grande, c'è un uccellino che svolazza e si posa sulle scritte: se clicchi in un punto, ti raggiunge, resta in volo cinque secondi e poi si posa altrove.
 
 ## 0.9.11 beta - 1 dicembre 2026
 - Tolta la scheda "Comprimi PDF": il programma torna a occuparsi solo di immagini.
@@ -578,9 +582,9 @@ Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della
 - L'elenco a sinistra indica, per ogni immagine, il peso prima, il peso dopo e la qualità usata (se i pixel sono ridotti, anche la percentuale). Il segno ~ indica una stima. Clicca sulle intestazioni per ordinare, per esempio per qualità: la più bassa è scritta in rosso.
 - "Calcola tutte" calcola l'intero gruppo, con barra di avanzamento e possibilità di annullare; poi pesi e totale sono quelli esatti. Con il peso massimo totale, prima di questo calcolo ogni immagine ha una stima proporzionale al suo peso.
 - "Controlla a campione" calcola solo cinque immagini distribuite nell'elenco (in giallo): una verifica rapida con molte immagini.
-- Cornice di controllo: sulla miniatura trascina la cornice per spostarla, i bordi e gli angoli per ridimensionarla, oppure scrivi larghezza e altezza in pixel. Ctrl + rotella cambia la dimensione, le frecce spostano di un pixel (con Maiusc di dieci). "Pieno" la estende a tutta l'immagine, "Centro" la riporta al centro. Passando da un'immagine all'altra la cornice resta nello stesso punto.
-- I due riquadri mostrano la porzione dentro la cornice al 100% (un pixel dell'originale = un pixel dello schermo): a sinistra l'originale, a destra il risultato. Se la cornice è più grande dei riquadri, trascina l'immagine con il mouse o usa la rotella (con Maiusc ti sposti di lato).
-- "Stessa porzione": il risultato viene ingrandito per corrispondere all'originale, così i dettagli si confrontano facilmente. "Pixel reali": il risultato è mostrato 1 a 1, più piccolo se i pixel sono ridotti. "Tendina": i due riquadri si sovrappongono e una barra, da trascinare, separa originale e risultato.
+- Cornice di controllo: sulla miniatura trascina la cornice per spostarla, i bordi e gli angoli per ridimensionarla, oppure scrivi larghezza e altezza in pixel. Ctrl + rotella cambia la dimensione, le frecce spostano di un pixel (con Maiusc di dieci). "Pieno" la estende a tutta l'immagine, "Centro" la riporta al centro, "Al 100%" la rende grande quanto i riquadri. Passando da un'immagine all'altra la cornice resta nello stesso punto.
+- I due riquadri mostrano la porzione dentro la cornice: a sinistra l'originale, a destra il risultato. Se la porzione sta nei riquadri, è al 100% (un pixel dell'originale = un pixel dello schermo); se la cornice è più grande, l'immagine viene ridotta per starci tutta e sotto ogni riquadro compare lo zoom. Per vedere i singoli pixel al 100% basta rimpicciolire la cornice o allargare la finestra.
+- "Stessa porzione": il risultato viene ingrandito per corrispondere all'originale, così i dettagli si confrontano facilmente. "Pixel reali": il risultato è mostrato 1 a 1, più piccolo se i pixel sono ridotti.
 - Con "Riempi e ritaglia", una linea tratteggiata sulla miniatura indica la parte che resta nel risultato.
 - Se cambi le impostazioni nella finestra principale, l'anteprima si aggiorna da sola quando ci torni. Se aggiungi o togli immagini, riapri l'anteprima.
 
@@ -1735,9 +1739,12 @@ class App:
 
         win.update_idletasks()
         perches = []
-        for item in texts:
+        for item in texts:  # le zampe poggiano sul bordo superiore delle lettere (maiuscole e aste), senza spazio
             x0, y0, x1, _ = cv.bbox(item)
-            perches.append((x0, x1, y0 + 3))
+            fnt = tkfont.Font(root=win, font=cv.itemcget(item, "font"))
+            size = fnt.actual("size")
+            px = -size if size < 0 else size * win.winfo_fpixels("1i") / 72
+            perches.append((x0, x1, y0 + fnt.metrics("ascent") - 0.67 * px))
         bird = Bird(cv, perches, (W, H))
         state = {"last": time.perf_counter()}
 
@@ -2260,7 +2267,7 @@ class Bird:
     def _perch_point(self, index):
         x0, x1, y = self.perches[index]
         x = (x0 + x1) / 2 if x1 - x0 < 40 else self.rng.uniform(x0 + 14, x1 - 14)
-        return x, y + 1
+        return x, y
 
     def _pick_perch(self, avoid):
         options = [i for i in range(len(self.perches)) if i != avoid] or [0]
@@ -2482,10 +2489,9 @@ class PreviewWindow:
         self.cur = None
         self.token = 0
         self.fx = self.fy = 0
-        self.fw, self.fh = 440, 330
+        self.fw, self.fh = 400, 320
         self.rel = (0.5, 0.5)
-        self.vx = self.vy = 0             # spostamento nei riquadri quando la cornice è più grande di loro
-        self.split = None
+        self.base_o = self.base_r = ""
         self.low_path = None
         self.sort_col, self.sort_rev = None, False
         self.t_scale, self.t_off = 1.0, (0, 0)
@@ -2497,6 +2503,8 @@ class PreviewWindow:
         self.tasks = queue.Queue()
         self.cancel = threading.Event()
         self.batch_running = False
+        self.pending = None               # impostazioni cambiate nella finestra principale, in attesa di applicarle
+        self.pending_since = 0.0
         self.build_ui()
         threading.Thread(target=self.view_worker, daemon=True).start()
         self.refresh_rows()
@@ -2515,7 +2523,6 @@ class PreviewWindow:
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.columnconfigure(1, weight=1)
         win.rowconfigure(0, weight=1)
-        win.bind("<FocusIn>", self.on_focus)
         win.bind("<Escape>", lambda e: self.close())
         for key, dx, dy in (("<Left>", -1, 0), ("<Right>", 1, 0), ("<Up>", 0, -1), ("<Down>", 0, 1)):
             win.bind(key, lambda e, dx=dx, dy=dy: self.key_move(e, dx, dy))
@@ -2594,8 +2601,11 @@ class PreviewWindow:
         sh = ttk.Spinbox(ctl, from_=8, to=30000, increment=10, textvariable=self.hvar, width=6, command=self.apply_fields)
         sh.grid(row=1, column=3, padx=(4, 4))
         ttk.Label(ctl, text="px").grid(row=1, column=4, sticky="w")
-        ttk.Button(ctl, text="Pieno", width=8, command=self.frame_full).grid(row=2, column=0, pady=(0, 2), sticky="w")
-        ttk.Button(ctl, text="Centro", width=8, command=self.frame_center).grid(row=2, column=1, columnspan=2, sticky="w")
+        btns = ttk.Frame(ctl)
+        btns.grid(row=2, column=0, columnspan=3, pady=(0, 2), sticky="w")
+        ttk.Button(btns, text="Pieno", width=7, command=self.frame_full).pack(side="left")
+        ttk.Button(btns, text="Centro", width=7, command=self.frame_center).pack(side="left", padx=4)
+        ttk.Button(btns, text="Al 100%", width=8, command=self.frame_fit).pack(side="left")
         for w in (sw, sh):
             w.bind("<Return>", lambda e: self.apply_fields())
             w.bind("<FocusOut>", lambda e: self.apply_fields())
@@ -2604,20 +2614,16 @@ class PreviewWindow:
         ttk.Label(ctl, wraplength=470, justify="left", foreground="#444", text=(
             "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
             "Ctrl + rotella cambia la dimensione, le frecce la spostano di un pixel (con Maiusc di dieci). "
-            "Nei riquadri qui sotto puoi trascinare l'immagine se la cornice è più grande.")).grid(
+            "Se la cornice è più grande dei riquadri, l'immagine si riduce per starci tutta: lo zoom è indicato sotto.")).grid(
             row=3, column=0, columnspan=8, sticky="w", pady=(6, 8))
         ttk.Label(ctl, text="Visualizzazione", font=("Segoe UI", 10, "bold")).grid(row=4, column=0, columnspan=8, sticky="w")
         self.vmode = tk.StringVar(value="same")
-        self.tend = tk.BooleanVar(value=False)
         self.rb_same = ttk.Radiobutton(ctl, text="Stessa porzione: il risultato è ingrandito come l'originale",
                                        variable=self.vmode, value="same", command=self.on_view_options)
         self.rb_real = ttk.Radiobutton(ctl, text="Pixel reali del risultato (1 a 1)", variable=self.vmode,
                                        value="real", command=self.on_view_options)
-        self.chk_tend = ttk.Checkbutton(ctl, text="Tendina: sovrapponi i due riquadri con una barra da trascinare",
-                                        variable=self.tend, command=self.on_view_options)
         self.rb_same.grid(row=5, column=0, columnspan=8, sticky="w", pady=(2, 0))
         self.rb_real.grid(row=6, column=0, columnspan=8, sticky="w")
-        self.chk_tend.grid(row=7, column=0, columnspan=8, sticky="w")
 
         panes = ttk.Frame(right)
         panes.grid(row=1, column=0, sticky="nsew", pady=(10, 0))
@@ -2626,8 +2632,8 @@ class PreviewWindow:
         self.hdr_o = tk.Label(panes, text="Originale", bg="#e3edf7", anchor="w", padx=10, font=("Segoe UI", 9, "bold"))
         self.hdr_r = tk.Label(panes, text="Dopo l'elaborazione", bg="#e6f2e8", anchor="w", padx=10,
                               font=("Segoe UI", 9, "bold"))
-        self.cv_o = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="fleur")
-        self.cv_r = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="fleur")
+        self.cv_o = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
+        self.cv_r = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
         self.info_o, self.info_r = tk.StringVar(), tk.StringVar()
         self.lbl_info_o = ttk.Label(panes, textvariable=self.info_o)
         self.lbl_info_r = ttk.Label(panes, textvariable=self.info_r)
@@ -2639,11 +2645,6 @@ class PreviewWindow:
         self.lbl_info_r.grid(row=2, column=1, sticky="w", padx=(6, 0))
         for cv in (self.cv_o, self.cv_r):
             cv.bind("<Configure>", lambda e: self.schedule_panes())
-            cv.bind("<ButtonPress-1>", self.p_press)
-            cv.bind("<B1-Motion>", self.p_drag)
-            cv.bind("<MouseWheel>", self.p_wheel)
-            cv.bind("<Button-4>", lambda e: self.p_wheel(e, 1))
-            cv.bind("<Button-5>", lambda e: self.p_wheel(e, -1))
 
         # --- barra in basso
         bottom = ttk.Frame(win, padding=(12, 6, 12, 10))
@@ -2756,11 +2757,19 @@ class PreviewWindow:
                 self.update_row(p)
 
     # ------------------------------------------------------------------ calcolo
-    def on_focus(self, event):
-        if event.widget is not self.win:
-            return
+    def watch_settings(self):
+        """Controlla di continuo le impostazioni della finestra principale: se cambiano, l'anteprima si
+        aggiorna subito (dopo un attimo di calma, così non ricalcola a ogni cifra digitata)."""
         new = self.app.collect_settings(silent=True)
-        if new is not None and new != self.s:
+        if new is None or new == self.s:
+            self.pending = None
+            return
+        now = time.perf_counter()
+        if new != self.pending:
+            self.pending, self.pending_since = new, now
+            self.status.set("Impostazioni cambiate: aggiorno l'anteprima...")
+        elif now - self.pending_since >= 0.35:
+            self.pending = None
             self.apply_settings(new)
 
     def apply_settings(self, new):
@@ -2903,6 +2912,7 @@ class PreviewWindow:
                     self.batch_done(*m[1:])
         except queue.Empty:
             pass
+        self.watch_settings()
         self.win.after(60, self.poll)
 
     def batch_done(self, gen, plan, errors, exact, problem):
@@ -2942,7 +2952,6 @@ class PreviewWindow:
         self.fx = int(min(max(0, round(fx)), W - fw))
         self.fy = int(min(max(0, round(fy)), H - fh))
         self.rel = ((self.fx + fw / 2) / W, (self.fy + fh / 2) / H)
-        self.vx = self.vy = 0
         self.wvar.set(str(fw))
         self.hvar.set(str(fh))
         self.draw_thumb()
@@ -2965,6 +2974,13 @@ class PreviewWindow:
         if self.view:
             W, H = self.view.orig.size
             self.set_frame(0, 0, W, H)
+
+    def frame_fit(self):
+        """Cornice grande quanto i riquadri: così la porzione si vede esattamente al 100%."""
+        if self.view:
+            cx, cy = self.fx + self.fw / 2, self.fy + self.fh / 2
+            w, h = max(8, self.cv_o.winfo_width() - 2), max(8, self.cv_o.winfo_height() - 2)
+            self.set_frame(cx - w / 2, cy - h / 2, w, h)
 
     def frame_center(self):
         if self.view:
@@ -2995,8 +3011,7 @@ class PreviewWindow:
         fw, fh = (W, H) if full else (self.fw, self.fh)
         self.view = v
         self.set_frame(cx - fw / 2, cy - fh / 2, fw, fh)
-        self.split = None
-        self.info_o.set("%d × %d px  ·  %s\n" % (W, H, fmt_size(self.sizes.get(path, 0))))
+        self.base_o = "%d × %d px  ·  %s" % (W, H, fmt_size(self.sizes.get(path, 0)))
         plan = self.plan.get(path, entry)
         size_b, scale, q, fmt = plan
         before = max(1, self.sizes.get(path, 0))
@@ -3010,7 +3025,8 @@ class PreviewWindow:
             extra.append("%d%% di peso in meno" % round(100 * (1 - size_b / before)))
         if path not in self.exact:
             extra.append("stima")
-        self.info_r.set(txt + "\n" + "  ·  ".join(extra))
+        self.base_r = txt + ("  ·  " + "  ·  ".join(extra) if extra else "")
+        self.draw_panes()
 
     def draw_thumb(self):
         c = self.thumb
@@ -3111,27 +3127,6 @@ class PreviewWindow:
 
     # ------------------------------------------------------------------ riquadri
     def on_view_options(self):
-        tend = self.tend.get()
-        self.rb_same.configure(state="normal")
-        self.rb_real.configure(state="disabled" if tend else "normal")
-        if tend:
-            self.hdr_o.configure(text="Originale (a sinistra della barra)  ·  Dopo l'elaborazione (a destra)")
-            self.hdr_o.grid(columnspan=2, padx=0)
-            self.hdr_r.grid_remove()
-            self.cv_o.grid(columnspan=2, padx=0)
-            self.cv_r.grid_remove()
-            self.lbl_info_r.grid_remove()
-            self.cv_o.configure(cursor="sb_h_double_arrow")
-        else:
-            self.hdr_o.configure(text="Originale")
-            self.hdr_o.grid(columnspan=1, padx=(0, 6))
-            self.hdr_r.grid()
-            self.cv_o.grid(columnspan=1, padx=(0, 6))
-            self.cv_r.grid()
-            self.lbl_info_r.grid()
-            self.cv_o.configure(cursor="fleur")
-        self.split = None
-        self.vx = self.vy = 0
         self.schedule_panes()
 
     def show_message(self, text):
@@ -3159,71 +3154,31 @@ class PreviewWindow:
         return x, y
 
     def draw_panes(self):
+        """Mostra la porzione dentro la cornice. Se sta nel riquadro è al 100%; se è più grande
+        l'immagine si riduce per starci tutta (lo zoom è indicato sotto il riquadro)."""
         self._pending = False
         v = self.view
         if v is None or self.closed:
             return
-        tend = self.tend.get()
-        real = self.vmode.get() == "real" and not tend
+        real = self.vmode.get() == "real"
         pw, ph = max(1, self.cv_o.winfo_width() - 2), max(1, self.cv_o.winfo_height() - 2)
         fx, fy, fw, fh = self.fx, self.fy, self.fw, self.fh
         bx, by = v.box[0], v.box[1]
-        vw, vh = min(pw, fw), min(ph, fh)
-        self.vx = min(max(self.vx, 0), max(0, fw - vw))
-        self.vy = min(max(self.vy, 0), max(0, fh - vh))
-        X0, Y0 = fx + self.vx, fy + self.vy
-        reg = (X0, Y0, X0 + vw, Y0 + vh)
-        o_img = render_region(v.orig, 0, 0, 1, 1, reg, 1, 1)
-        if tend:
-            r_img = render_region(v.res, bx, by, v.kx, v.ky, reg, 1, 1)
-            split = vw // 2 if self.split is None else min(max(self.split, 0), vw)
-            self.split = split
-            comp = o_img.copy()
-            if split < vw:
-                comp.paste(r_img.crop((split, 0, vw, vh)), (split, 0))
-            x, y = self.put(self.cv_o, comp)
-            self.cv_o.create_line(x + split, y, x + split, y + vh, fill="#ff7a1a", width=2)
-            cy = y + vh // 2
-            self.cv_o.create_oval(x + split - 9, cy - 9, x + split + 9, cy + 9, fill="#ff7a1a", outline="#ffffff", width=2)
-            self.split_x0 = x
-            return
-        self.put(self.cv_o, o_img)
-        zx, zy = (v.kx, v.ky) if real else (1.0, 1.0)
-        rw, rh = min(pw, max(1, round(fw * zx))), min(ph, max(1, round(fh * zy)))
-        rx0 = fx + min(self.vx, max(0.0, fw - rw / zx))
-        ry0 = fy + min(self.vy, max(0.0, fh - rh / zy))
-        r_img = render_region(v.res, bx, by, v.kx, v.ky, (rx0, ry0, rx0 + rw / zx, ry0 + rh / zy), zx, zy)
-        self.put(self.cv_r, r_img)
-
-    def p_press(self, e):
-        self.cv_o.focus_set() if e.widget is self.cv_o else self.cv_r.focus_set()
-        mode = "pan"
-        if self.tend.get() and self.view is not None and self.split is not None:
-            if abs(e.x - (self.split_x0 + self.split)) <= 12:
-                mode = "split"
-        self.drag = (mode, e.x, e.y, self.vx, self.vy, e.widget)
-
-    def p_drag(self, e):
-        if self.view is None or not self.drag or self.drag[0] not in ("pan", "split"):
-            return
-        mode, sx, sy, vx, vy, widget = self.drag
-        if mode == "split":
-            self.split = e.x - self.split_x0
-        else:
-            real = self.vmode.get() == "real" and not self.tend.get() and widget is self.cv_r
-            zx, zy = (self.view.kx, self.view.ky) if real else (1.0, 1.0)
-            self.vx = vx - (e.x - sx) / zx
-            self.vy = vy - (e.y - sy) / zy
-        self.schedule_panes()
-
-    def p_wheel(self, e, direction=None):
-        up = direction > 0 if direction is not None else e.delta > 0
-        step = 60 if up else -60
-        if e.state & 0x1:
-            self.vx -= step
-        else:
-            self.vy -= step
-        self.schedule_panes()
+        reg = (fx, fy, fx + fw, fy + fh)
+        self.lbl_info_o.configure(wraplength=pw)
+        self.lbl_info_r.configure(wraplength=pw)
+        zo = min(1.0, pw / fw, ph / fh)
+        self.put(self.cv_o, render_region(v.orig, 0, 0, 1, 1, reg, zo, zo))
+        if real:   # pixel del risultato: 1 a 1 se ci stanno, altrimenti ridotti
+            zr = min(1.0, pw / max(1.0, fw * v.kx), ph / max(1.0, fh * v.ky))
+            zx, zy = v.kx * zr, v.ky * zr
+        else:      # stessa porzione, stesso ingrandimento dell'originale
+            zr, zx, zy = zo, zo, zo
+        self.put(self.cv_r, render_region(v.res, bx, by, v.kx, v.ky, reg, zx, zy))
+        self.info_o.set("%s\nzoom %d%%" % (self.base_o, round(zo * 100)))
+        zres = zr if real else zo / max(v.kx, 1e-9)   # ingrandimento rispetto ai pixel del risultato
+        same = "" if real or abs(v.kx - 1) < 0.001 else " (stessa porzione dell'originale)"
+        self.info_r.set("%s\nzoom %d%%%s" % (self.base_r, round(zres * 100), same))
 
     # ------------------------------------------------------------------ chiusura
     def close(self):
