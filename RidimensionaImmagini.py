@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.4 beta"
+APP_VERSION = "0.10.5 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,10 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.4 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.5 beta - 7 dicembre 2026
+- I campi del peso massimo (per immagine e totale) e della qualità non possono più scendere a zero: con le frecce non vanno sotto 1 e, se scrivi un valore troppo basso, viene portato al minimo consentito (5 KB, 0,1 MB, qualità 1).
+
+## 0.10.4 beta - 7 dicembre 2026
 - Anteprima della qualità: "Riporta al 100%" si attiva solo se la dimensione della cornice è diversa dal ritaglio al 100%; un semplice spostamento non lo attiva.
 - Anteprima della qualità: all'apertura è attaccata alla finestra principale e ha esattamente la sua altezza; se la sposti a mano, smette di seguirla.
 - Informazioni: "Controlla aggiornamenti" non chiude più la finestra, che si chiude solo con OK o con la X.
@@ -1430,12 +1433,14 @@ class App:
                         command=self.update_state).grid(row=0, column=0, sticky="w", **pad)
         self.spin_kb = ttk.Spinbox(gwi, from_=5, to=1000000, increment=50, textvariable=self.max_kb, width=8)
         self.spin_kb.grid(row=0, column=1, sticky="w")
+        self.clamp_spin(self.spin_kb, self.max_kb, 5, 1000000, integer=True)
         ttk.Label(gwi, text="KB").grid(row=0, column=2, sticky="w", padx=6)
 
         ttk.Checkbutton(gwi, text="Peso massimo totale di tutte le immagini:", variable=self.total,
                         command=self.update_state).grid(row=1, column=0, sticky="w", **pad)
-        self.spin_mb = ttk.Spinbox(gwi, from_=0.1, to=100000, increment=1, textvariable=self.total_mb, width=8)
+        self.spin_mb = ttk.Spinbox(gwi, from_=1, to=100000, increment=1, textvariable=self.total_mb, width=8)
         self.spin_mb.grid(row=1, column=1, sticky="w")
+        self.clamp_spin(self.spin_mb, self.total_mb, 0.1, 100000)
         self.mb_hint = tk.StringVar(value="MB  (somma di tutte le nuove immagini)")
         ttk.Label(gwi, textvariable=self.mb_hint).grid(row=1, column=2, sticky="w", padx=6)
 
@@ -1462,6 +1467,7 @@ class App:
         self.lbl_q.grid(row=0, column=2, sticky="e", **pad)
         self.spin_q = ttk.Spinbox(go, from_=1, to=100, textvariable=self.quality, width=5)
         self.spin_q.grid(row=0, column=3, sticky="w")
+        self.clamp_spin(self.spin_q, self.quality, 1, 100, integer=True)
         self.q_hint = tk.StringVar()
         self.lbl_qhint = ttk.Label(go, textvariable=self.q_hint, foreground="#555")
         self.lbl_qhint.grid(row=0, column=4, sticky="w", **pad)
@@ -1568,6 +1574,21 @@ class App:
     def toggle_check_on_start(self):
         self.cfg["check_on_start"] = bool(self.check_on_start.get())
         save_config(self.cfg)
+
+    def clamp_spin(self, spin, var, lo, hi, integer=False):
+        """Impedisce che il valore scenda sotto il minimo (mai 0) o superi il massimo:
+        controlla dopo ogni clic sulle frecce, a fine digitazione e quando si esce dal campo."""
+        def fix(event=None):
+            try:
+                v = float(str(var.get()).strip().replace(",", "."))
+            except ValueError:
+                return
+            w = min(max(v, lo), hi)
+            if w != v:
+                var.set(str(int(w)) if integer or w == int(w) else str(w))
+        spin.configure(command=fix)
+        for ev in ("<FocusOut>", "<Return>", "<ButtonRelease-1>"):
+            spin.bind(ev, fix, add="+")
 
     def check_updates(self, manual=True):
         """Controlla su GitHub se c'è una versione più recente (in un thread separato)."""
