@@ -98,7 +98,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.7 beta"
+APP_VERSION = "0.10.8 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -111,7 +111,10 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.7 beta - 7 dicembre 2026
+CHANGELOG = """## 0.10.8 beta - 10 dicembre 2026
+- Anteprima della qualità sui display piccoli: si apre in versione compatta (miniatura e elenco più piccoli, senza il testo di aiuto) e, se a destra non c'è abbastanza spazio, la finestra principale viene spostata a sinistra in modo che le due finestre restino affiancate, non sovrapposte.
+
+## 0.10.7 beta - 7 dicembre 2026
 - Corrette le lettere accentate rovinate anche nella frase finale delle note di ogni versione.
 
 ## 0.10.6 beta - 7 dicembre 2026
@@ -2557,6 +2560,11 @@ class PreviewWindow:
         self.fw, self.fh = 400, 320
         self.rel = (0.5, 0.5)
         self.base_o = self.base_r = ""
+        sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
+        self.compact = sh < 900 or sw < 1600      # display piccoli: finestra ridotta e controlli più compatti
+        if self.compact:
+            self.THUMB_W, self.THUMB_H = 240, 180
+        self.min_w = 930 if self.compact else 980
         self.main_pos = (0, 0)
         self.follow_id = None
         self.docked = False
@@ -2588,7 +2596,7 @@ class PreviewWindow:
     def build_ui(self):
         win = self.win = tk.Toplevel(self.root)
         win.title("Anteprima della qualità - %s" % APP_NAME)
-        win.minsize(980, 400)
+        win.minsize(700, 400)
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.columnconfigure(0, weight=1)
         win.rowconfigure(1, weight=1)
@@ -2609,8 +2617,10 @@ class PreviewWindow:
         tf = ttk.Frame(left)
         tf.grid(row=1, column=0, sticky="nsew")
         tf.rowconfigure(0, weight=1)
-        cols = (("nome", "Nome", 110, "w"), ("prima", "Prima", 72, "e"), ("dopo", "Dopo", 76, "e"), ("qual", "Qualità", 62, "e"))
-        self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=8)
+        cols = ((("nome", "Nome", 80, "w"), ("prima", "Prima", 64, "e"), ("dopo", "Dopo", 66, "e"), ("qual", "Qual.", 44, "e"))
+                if self.compact else
+                (("nome", "Nome", 110, "w"), ("prima", "Prima", 72, "e"), ("dopo", "Dopo", 76, "e"), ("qual", "Qualità", 62, "e")))
+        self.tree = ttk.Treeview(tf, columns=[c[0] for c in cols], show="headings", selectmode="browse", height=5 if self.compact else 8)
         for key, title, width, anchor in cols:
             self.tree.heading(key, text=title, command=lambda k=key: self.sort_by(k))
             self.tree.column(key, width=width, anchor=anchor, stretch=(key == "nome"))
@@ -2669,11 +2679,12 @@ class PreviewWindow:
             w.bind("<FocusOut>", lambda e: self.apply_fields())
         self.dims = tk.StringVar()
         ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=3, column=0, columnspan=8, sticky="w")
-        ttk.Label(ctl, wraplength=330, justify="left", foreground="#444", text=(
+        help_lbl = ttk.Label(ctl, wraplength=330, justify="left", foreground="#444", text=(
             "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
             "Ctrl + rotella cambia la dimensione, le frecce la spostano (con Maiusc di dieci pixel). "
-            "I riquadri mostrano sempre la porzione nella cornice; lo zoom è indicato sotto.")).grid(
-            row=4, column=0, columnspan=8, sticky="w", pady=(4, 6))
+            "I riquadri mostrano sempre la porzione nella cornice; lo zoom è indicato sotto."))
+        if not self.compact:
+            help_lbl.grid(row=4, column=0, columnspan=8, sticky="w", pady=(4, 6))
         box = tk.Frame(ctl, bg="#fff", highlightbackground="#c9c9c9", highlightthickness=1)
         box.grid(row=5, column=0, columnspan=8, sticky="ew")
         self.lbl_before = tk.Label(box, bg="#fff", anchor="w", justify="left")
@@ -2722,6 +2733,14 @@ class PreviewWindow:
         altezza. Finché non la sposti a mano, la segue (effetto magnete)."""
         root, win = self.root, self.win
         root.update_idletasks()
+        # display piccolo: se a destra non c'è posto, si sposta la principale a sinistra per tenerle affiancate
+        rx, ry = root.winfo_x(), root.winfo_y()
+        border = max(0, root.winfo_rootx() - rx)
+        need = root.winfo_width() + 2 * border + self.min_w - border
+        sw_ = root.winfo_screenwidth()
+        if rx + need > sw_:
+            root.geometry("+%d+%d" % (max(0, sw_ - need), max(0, ry)))
+            root.update()
         win.update()
         placed = False
         if sys.platform == "win32":
@@ -2734,9 +2753,9 @@ class PreviewWindow:
             border = max(0, root.winfo_rootx() - rx)
             outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
             sw = root.winfo_screenwidth()
-            width = max(980, min(1240, sw - (rx + root.winfo_width()) - 4))
+            width = max(self.min_w, min(1240, sw - (rx + root.winfo_width()) - 4))
             deco = (win.winfo_rooty() - win.winfo_y()) + border
-            height = max(300, outer_h - deco)
+            height = max(300, min(outer_h - deco, root.winfo_screenheight() - 80))
             x = rx + root.winfo_width()
             if x + width > sw:
                 x = max(0, sw - width)
@@ -2764,9 +2783,9 @@ class PreviewWindow:
         hp, rp, vp = rects(self.win)
         left = vm.right - (vp.left - rp.left)
         top = rm.top
-        height = rm.bottom - rm.top
         sw = user32.GetSystemMetrics(0)
-        width = max(990, min(1260, sw - left - 4))
+        height = min(rm.bottom - rm.top, user32.GetSystemMetrics(1) - 40)
+        width = max(self.min_w + 10, min(1260, sw - left - 4))
         if left + width > sw:
             left = max(0, sw - width)
         return bool(user32.SetWindowPos(hp, 0, left, top, width, height, 0x0014))
