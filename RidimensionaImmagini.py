@@ -112,7 +112,7 @@ EXE_ASSET = "RidimensionaImmagini.exe"
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
 CHANGELOG = """## 0.10.8 beta - 10 dicembre 2026
-- Anteprima della qualità sui display piccoli: si apre in versione compatta (miniatura e elenco più piccoli, senza il testo di aiuto) e, se a destra non c'è abbastanza spazio, la finestra principale viene spostata a sinistra in modo che le due finestre restino affiancate, non sovrapposte.
+- Anteprima della qualità sui display piccoli: si apre in versione compatta (miniatura e elenco più piccoli, senza il testo di aiuto). Se a destra non c'è abbastanza spazio, la finestra principale viene spostata a sinistra e, se serve, l'anteprima si restringe, in modo che le due finestre restino affiancate. Se è molto stretta, l'elenco delle immagini si nasconde (si scorre con Precedente e Successiva).
 
 ## 0.10.7 beta - 7 dicembre 2026
 - Corrette le lettere accentate rovinate anche nella frase finale delle note di ogni versione.
@@ -2596,7 +2596,7 @@ class PreviewWindow:
     def build_ui(self):
         win = self.win = tk.Toplevel(self.root)
         win.title("Anteprima della qualità - %s" % APP_NAME)
-        win.minsize(700, 400)
+        win.minsize(640, 400)
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.columnconfigure(0, weight=1)
         win.rowconfigure(1, weight=1)
@@ -2647,6 +2647,8 @@ class PreviewWindow:
         ttk.Label(left, textvariable=self.status, wraplength=330, justify="left", foreground="#444").grid(
             row=4, column=0, sticky="w")
 
+        self.left_col, self.narrow = left, False
+        win.bind("<Configure>", self.on_win_configure, add="+")
         self.thumb = tk.Canvas(top, width=self.THUMB_W, height=self.THUMB_H, bg="#262626", highlightthickness=1,
                                highlightbackground="#8a8a8a")
         self.thumb.grid(row=0, column=1, sticky="nw", padx=(14, 0))
@@ -2753,7 +2755,7 @@ class PreviewWindow:
             border = max(0, root.winfo_rootx() - rx)
             outer_h = root.winfo_height() + (root.winfo_rooty() - ry) + border
             sw = root.winfo_screenwidth()
-            width = max(self.min_w, min(1240, sw - (rx + root.winfo_width()) - 4))
+            width = max(640, min(1240, sw - (rx + root.winfo_width()) - 4))
             deco = (win.winfo_rooty() - win.winfo_y()) + border
             height = max(300, min(outer_h - deco, root.winfo_screenheight() - 80))
             x = rx + root.winfo_width()
@@ -2785,10 +2787,22 @@ class PreviewWindow:
         top = rm.top
         sw = user32.GetSystemMetrics(0)
         height = min(rm.bottom - rm.top, user32.GetSystemMetrics(1) - 40)
-        width = max(self.min_w + 10, min(1260, sw - left - 4))
+        width = max(650, min(1260, sw - left - 4))
         if left + width > sw:
             left = max(0, sw - width)
         return bool(user32.SetWindowPos(hp, 0, left, top, width, height, 0x0014))
+
+    def on_win_configure(self, event):
+        """Finestra molto stretta: si nasconde la colonna dell'elenco per lasciare spazio a miniatura e controlli."""
+        if event.widget is not self.win:
+            return
+        narrow = event.width < 860
+        if narrow != self.narrow:
+            self.narrow = narrow
+            if narrow:
+                self.left_col.grid_remove()
+            else:
+                self.left_col.grid()
 
     def follow_main(self):
         """Magnete: finché la finestra non viene spostata a mano segue la principale; dopo, è libera."""
