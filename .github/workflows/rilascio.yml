@@ -5,8 +5,8 @@
 #
 # Il programma è creato con PyInstaller (RidimensionaImmagini.spec) come cartella e impacchettato con Inno Setup
 # (RidimensionaImmagini.iss). Il Setup viene provato (installazione silenziosa, prova automatica, disinstallazione)
-# e ne viene misurato il tempo di apertura. Finché INCLUDI_EXE_SINGOLO è "si" si pubblica anche l'exe singolo,
-# necessario a chi ha ancora una versione 0.10 per aggiornarsi da solo.
+# e ne viene misurato il tempo di apertura. Con INCLUDI_EXE_SINGOLO "si" (scelta attuale) si pubblica sempre anche l'exe singolo,
+# di fianco al Setup.
 name: Crea e pubblica la versione
 
 on:
@@ -19,7 +19,7 @@ permissions:
   contents: write
 
 env:
-  INCLUDI_EXE_SINGOLO: "si"   # toglierlo ("no") dalla 0.12 beta
+  INCLUDI_EXE_SINGOLO: "si"   # si pubblica sempre anche l'exe singolo, di fianco al Setup
 
 jobs:
   windows:

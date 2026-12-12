@@ -112,7 +112,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.11 beta"
+APP_VERSION = "0.11.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -126,7 +126,11 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.11 beta - 13 dicembre 2026
+CHANGELOG = """## 0.11.1 beta - 13 dicembre 2026
+- Nuova icona: un uccellino bianco, grande e rivolto a destra, su una tavoletta gialla. La usano il programma, il Setup, i collegamenti e la finestra.
+- Con ogni versione si pubblicano sia il Setup sia il file .exe singolo.
+
+## 0.11 beta - 13 dicembre 2026
 - Il programma ora si installa: si scarica un solo file, RidimensionaImmagini_Setup.exe, che lo installa nella cartella personale (senza bisogno di essere amministratore), con collegamento nel menu Start e icona sul desktop. Si apre più in fretta perché non deve più decomprimersi a ogni avvio.
 - L'aggiornamento automatico funziona come prima: scarica la nuova versione, ne controlla l'integrità, si aggiorna da solo e si riapre. Chi usa ancora il file .exe singolo riceve una volta la proposta di passare all'installazione.
 - Nuova icona: un uccellino bianco su una tavoletta gialla, per il programma, il collegamento e la finestra.
