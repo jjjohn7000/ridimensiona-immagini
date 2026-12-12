@@ -1,20 +1,25 @@
-# Crea RidimensionaImmagini.exe su Windows e pubblica la versione su GitHub.
+# Crea il programma e il Setup (RidimensionaImmagini_Setup.exe) su Windows e pubblica la versione su GitHub.
 # Si avvia da solo quando su "main" arriva il programma con un numero di versione (APP_VERSION)
 # non ancora pubblicato; se la versione esiste già non fa nulla.
 # Si può avviare anche a mano dalla scheda "Actions".
 #
-# L'eseguibile è creato con PyInstaller (RidimensionaImmagini.spec). Dopo la creazione viene eseguita
-# la prova automatica e misurato il tempo di apertura.
+# Il programma è creato con PyInstaller (RidimensionaImmagini.spec) come cartella e impacchettato con Inno Setup
+# (RidimensionaImmagini.iss). Il Setup viene provato (installazione silenziosa, prova automatica, disinstallazione)
+# e ne viene misurato il tempo di apertura. Finché INCLUDI_EXE_SINGOLO è "si" si pubblica anche l'exe singolo,
+# necessario a chi ha ancora una versione 0.10 per aggiornarsi da solo.
 name: Crea e pubblica la versione
 
 on:
   push:
     branches: [main]
-    paths: ["RidimensionaImmagini.py", ".github/workflows/rilascio.yml"]
+    paths: ["RidimensionaImmagini.py", "RidimensionaImmagini.iss", "RidimensionaImmagini.spec", ".github/workflows/rilascio.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write
+
+env:
+  INCLUDI_EXE_SINGOLO: "si"   # toglierlo ("no") dalla 0.12 beta
 
 jobs:
   windows:
@@ -67,80 +72,118 @@ jobs:
         run: |
           python -m pip install --upgrade pip pillow pillow-heif tkinterdnd2 pyinstaller
 
-      - name: Crea l'eseguibile con PyInstaller
+      - name: Crea il programma (cartella) con PyInstaller
         if: steps.check.outputs.nuova == 'si'
         run: |
           python crea_version_info.py
           python -m PyInstaller --noconfirm --clean RidimensionaImmagini.spec
-          $mb = [math]::Round((Get-Item dist\RidimensionaImmagini.exe).Length / 1MB, 1)
-          Write-Host "Dimensione dell'eseguibile: $mb MB"
+          $mb = [math]::Round(((Get-ChildItem dist\RidimensionaImmagini -Recurse | Measure-Object Length -Sum).Sum) / 1MB, 1)
+          Write-Host "Dimensione della cartella del programma: $mb MB"
 
-      - name: Prova automatica dell'eseguibile (immagini, formati, trascinamento)
+      - name: Prova automatica del programma (immagini, formati, trascinamento)
         if: steps.check.outputs.nuova == 'si'
         shell: pwsh
         run: |
-          $exe = (Resolve-Path dist\RidimensionaImmagini.exe).Path
+          $exe = (Resolve-Path dist\RidimensionaImmagini\RidimensionaImmagini.exe).Path
           $log = Join-Path $PWD "prova_automatica.txt"
           $p = Start-Process $exe -ArgumentList "--autotest", "`"$log`"" -PassThru -Wait
           Get-Content $log
           if ($p.ExitCode -ne 0) { throw "La prova automatica non è riuscita" }
-          # l'aggiornamento automatico deve sostituire proprio questo file
+
+      - name: Crea l'exe singolo (solo per il passaggio dalle versioni 0.10)
+        if: steps.check.outputs.nuova == 'si' && env.INCLUDI_EXE_SINGOLO == 'si'
+        shell: pwsh
+        env:
+          RI_ONEFILE: "1"
+        run: |
+          python -m PyInstaller --noconfirm --clean --distpath dist_exe --workpath build_exe RidimensionaImmagini.spec
+          $exe = (Resolve-Path dist_exe\RidimensionaImmagini.exe).Path
+          $log = Join-Path $PWD "prova_exe.txt"
+          $p = Start-Process $exe -ArgumentList "--autotest", "`"$log`"" -PassThru -Wait
+          Get-Content $log
+          if ($p.ExitCode -ne 0) { throw "La prova automatica dell'exe singolo non è riuscita" }
           $path = (Select-String -Path $log -Pattern "percorso del programma: (.*)$").Matches[0].Groups[1].Value.Trim()
           if ($path -ne $exe) { throw "Percorso del programma errato: '$path' invece di '$exe'" }
-          Write-Host "Percorso del programma corretto: $path"
 
-      - name: Misura il tempo di apertura
+      - name: Crea il Setup con Inno Setup
         if: steps.check.outputs.nuova == 'si'
         shell: pwsh
         run: |
+          choco install innosetup -y --no-progress
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { $iscc = "$env:ProgramFiles\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DVersione=${{ steps.ver.outputs.v4 }}" "/DNomeVersione=${{ steps.ver.outputs.version }}" RidimensionaImmagini.iss
+          if ($LASTEXITCODE -ne 0) { throw "Creazione del Setup non riuscita" }
+          $mb = [math]::Round((Get-Item dist\RidimensionaImmagini_Setup.exe).Length / 1MB, 1)
+          Write-Host "Dimensione del Setup: $mb MB"
+
+      - name: Prova del Setup (installa in silenzio, prova il programma, disinstalla)
+        if: steps.check.outputs.nuova == 'si'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "prova_installazione"
+          $p = Start-Process dist\RidimensionaImmagini_Setup.exe -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=`"$dir`"", "/TASKS=`"`"" -PassThru -Wait
+          if ($p.ExitCode -ne 0) { throw "Installazione non riuscita (codice $($p.ExitCode))" }
+          $exe = Join-Path $dir "RidimensionaImmagini.exe"
+          if (-not (Test-Path $exe)) { throw "Il programma non è stato installato" }
+          if (-not (Test-Path (Join-Path $dir "unins000.exe"))) { throw "Manca il disinstallatore" }
+          $log = Join-Path $PWD "prova_installato.txt"
+          $q = Start-Process $exe -ArgumentList "--autotest", "`"$log`"" -PassThru -Wait
+          Get-Content $log
+          if ($q.ExitCode -ne 0) { throw "La prova automatica del programma installato non è riuscita" }
+          $path = (Select-String -Path $log -Pattern "percorso del programma: (.*)$").Matches[0].Groups[1].Value.Trim()
+          if ($path -ne $exe) { throw "Percorso del programma errato: '$path' invece di '$exe'" }
+          Write-Host "Programma installato correttamente in $path"
+          # tempo di apertura del programma installato
           function Misura([string]$exe) {
             $f = Join-Path $env:TEMP "avvio_pronto.txt"
             Remove-Item $f -ErrorAction SilentlyContinue
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            $p = Start-Process $exe -ArgumentList "--misura-avvio", "`"$f`"" -PassThru
+            $pr = Start-Process $exe -ArgumentList "--misura-avvio", "`"$f`"" -PassThru
             while (-not (Test-Path $f)) {
               Start-Sleep -Milliseconds 25
               if ($sw.Elapsed.TotalSeconds -gt 180) { throw "Il programma non si è aperto entro 3 minuti" }
             }
             $t = $sw.Elapsed.TotalSeconds
-            $p.WaitForExit(60000) | Out-Null
+            $pr.WaitForExit(60000) | Out-Null
             Start-Sleep -Seconds 2
             return [math]::Round($t, 2)
           }
-          $t = @(1..4 | ForEach-Object { Misura (Resolve-Path dist\RidimensionaImmagini.exe).Path })
+          $t = @(1..4 | ForEach-Object { Misura $exe })
           $avg = [math]::Round(($t | Measure-Object -Average).Average, 1)
-          $txt = "Tempi di apertura: $($t -join ' / ') s"
+          $txt = "Tempi di apertura (programma installato): $($t -join ' / ') s"
           Write-Host $txt
           "### Tempo di apertura`n``````n$txt`n``````" | Out-File -Append $env:GITHUB_STEP_SUMMARY -Encoding utf8
           "Tempo di apertura misurato su un PC Windows di GitHub: circa $avg s." | Out-File tempi_avvio.txt -Encoding utf8
+          # prova di avvio e chiusura
+          $pr = Start-Process $exe -PassThru
+          Start-Sleep -Seconds 12
+          if ($pr.HasExited) { throw "Il programma installato si è chiuso subito (codice $($pr.ExitCode))" }
+          Stop-Process -Id $pr.Id -Force
+          Start-Sleep -Seconds 2
+          $u = Start-Process (Join-Path $dir "unins000.exe") -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART" -PassThru -Wait
+          Write-Host "Disinstallato (codice $($u.ExitCode))"
 
-      - name: Prova di avvio dell'eseguibile
-        if: steps.check.outputs.nuova == 'si'
-        shell: pwsh
-        run: |
-          $p = Start-Process dist\RidimensionaImmagini.exe -PassThru
-          Start-Sleep -Seconds 15
-          if ($p.HasExited) { throw "L'eseguibile si è chiuso subito (codice $($p.ExitCode))" }
-          Stop-Process -Id $p.Id -Force
-          Write-Host "L'eseguibile si avvia correttamente"
-
-      - name: Impronta SHA-256 e note della versione
+      - name: Impronte SHA-256 e note della versione
         if: steps.check.outputs.nuova == 'si'
         shell: python
         run: |
           import hashlib, os, re
-          exe = "dist/RidimensionaImmagini.exe"
-          digest = hashlib.sha256(open(exe, "rb").read()).hexdigest()
-          open(exe + ".sha256", "w").write(digest + "  RidimensionaImmagini.exe\n")
+          def sha(path, name):
+              digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+              open(path + ".sha256", "w").write(digest + "  " + name + "\n")
+          sha("dist/RidimensionaImmagini_Setup.exe", "RidimensionaImmagini_Setup.exe")
+          if os.environ.get("INCLUDI_EXE_SINGOLO") == "si":
+              sha("dist_exe/RidimensionaImmagini.exe", "RidimensionaImmagini.exe")
           src = open("RidimensionaImmagini.py", encoding="utf-8").read()
           log = re.search(r'CHANGELOG = """(.*?)"""', src, re.S).group(1)
           section = re.split(r"(?m)^## ", log)[1]          # la versione più recente
           title, _, body = section.partition("\n")
-          notes = "## Novit\u00e0 della versione " + title.strip() + "\n\n" + body.strip() + "\n"
+          notes = "## Novità della versione " + title.strip() + "\n\n" + body.strip() + "\n"
           if os.path.exists("tempi_avvio.txt"):
               notes += "\n" + open("tempi_avvio.txt", encoding="utf-8-sig").read().strip() + "\n"
-          notes += "\n---\nScarica **RidimensionaImmagini.exe** qui sotto (sezione *Assets*) e avvialo: non serve installare nulla.\n"
-          notes += "Chi ha gi\u00e0 il programma riceve l'aggiornamento automaticamente all'avvio.\n"
+          notes += "\n---\nScarica **RidimensionaImmagini_Setup.exe** qui sotto (sezione *Assets*) e avvialo: installa il programma sul tuo computer, senza bisogno di essere amministratore.\n"
+          notes += "Chi ha già il programma riceve l'aggiornamento automaticamente all'avvio.\n"
           open("note_versione.md", "w", encoding="utf-8").write(notes)
           print(notes)
 
@@ -152,8 +195,12 @@ jobs:
         run: |
           TAG="${{ steps.ver.outputs.tag }}"
           REPO="${{ github.repository }}"
+          FILES="dist/RidimensionaImmagini_Setup.exe dist/RidimensionaImmagini_Setup.exe.sha256"
+          if [ "$INCLUDI_EXE_SINGOLO" = "si" ]; then
+            FILES="$FILES dist_exe/RidimensionaImmagini.exe dist_exe/RidimensionaImmagini.exe.sha256"
+          fi
           for i in 1 2 3; do
-            if gh release create "$TAG" dist/RidimensionaImmagini.exe dist/RidimensionaImmagini.exe.sha256 \
+            if gh release create "$TAG" $FILES \
                  --repo "$REPO" --target "${{ github.sha }}" \
                  --title "Ridimensiona Immagini ${{ steps.ver.outputs.version }}" --notes-file note_versione.md; then
               break
@@ -163,47 +210,14 @@ jobs:
             if [ "$i" = "3" ]; then exit 1; fi
             sleep 30
           done
-          # verifica finale: versione pubblica, con l'exe completo
+          # verifica finale: versione pubblica, con il Setup completo
           gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
             --jq '"bozza: \(.isDraft) | " + ([.assets[] | "\(.name) \(.size)"] | join(", "))'
-          size=$(stat -c %s dist/RidimensionaImmagini.exe)
+          size=$(stat -c %s dist/RidimensionaImmagini_Setup.exe)
           gh release view "$TAG" --repo "$REPO" --json isDraft,assets \
-            --jq "(.isDraft == false) and ([.assets[] | select(.name == \"RidimensionaImmagini.exe\" and .size == $size)] | length == 1)" | grep -q true
-
-      - name: Allinea le note delle versioni 0.10 e successive alle Novità del programma
-        shell: python
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          import json, re, subprocess
-          def ver(text):
-              nums = [int(x) for x in re.findall(r"\d+", text)[:3]]
-              return tuple(nums + [0] * (3 - len(nums)))
-          src = open("RidimensionaImmagini.py", encoding="utf-8").read()
-          log = re.search(r'CHANGELOG = """(.*?)"""', src, re.S).group(1)
-          sections, titles = {}, {}
-          for sec in re.split(r"(?m)^## ", log)[1:]:
-              title, _, body = sec.partition("\n")
-              sections[ver(title.split(" - ")[0])] = body.strip()
-              titles[ver(title.split(" - ")[0])] = title.strip()
-          repo = "${{ github.repository }}"
-          out = subprocess.run(["gh", "api", "repos/%s/releases?per_page=30" % repo], capture_output=True, text=True, check=True).stdout
-          for rel in json.loads(out):
-              v = ver(rel["tag_name"])
-              if v < (0, 10, 0) or v not in sections or rel.get("draft"):
-                  continue
-              body = (rel.get("body") or "").replace("\r\n", "\n")
-              m = re.match(r"(## [^\n]*\n\n)(.*?)(\n\n(?:Tempo di apertura|### |---))", body, re.S)
-              if not m:
-                  print("Formato note non riconosciuto:", rel["tag_name"])
-                  continue
-              heading = "## Novit\u00e0 della versione " + titles[v] + "\n\n"
-              middle = body[m.end(2):].split("\n---\n")[0].rstrip()
-              tail = ("\n---\nScarica **RidimensionaImmagini.exe** qui sotto (sezione *Assets*) e avvialo: non serve installare nulla.\n"
-                      "Chi ha gi\u00e0 il programma riceve l'aggiornamento automaticamente all'avvio.\n")
-              notes = heading + sections[v] + middle + "\n" + tail
-              if notes.strip() == body.strip():
-                  continue
-              open("note_corrette.md", "w", encoding="utf-8").write(notes)
-              subprocess.run(["gh", "release", "edit", rel["tag_name"], "--repo", repo, "--notes-file", "note_corrette.md"], check=True)
-              print("Note corrette:", rel["tag_name"])
+            --jq "(.isDraft == false) and ([.assets[] | select(.name == \"RidimensionaImmagini_Setup.exe\" and .size == $size)] | length == 1)" | grep -q true
+          if [ "$INCLUDI_EXE_SINGOLO" = "si" ]; then
+            esize=$(stat -c %s dist_exe/RidimensionaImmagini.exe)
+            gh release view "$TAG" --repo "$REPO" --json assets \
+              --jq "[.assets[] | select(.name == \"RidimensionaImmagini.exe\" and .size == $esize)] | length == 1" | grep -q true
+          fi

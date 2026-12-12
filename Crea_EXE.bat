@@ -20,6 +20,7 @@ if errorlevel 1 goto errore
 
 echo.
 echo [2/3] Creazione dell'eseguibile (richiede circa un minuto)...
+set RI_ONEFILE=1
 %PY% crea_version_info.py
 if errorlevel 1 goto errore
 %PY% -m PyInstaller --noconfirm --clean RidimensionaImmagini.spec

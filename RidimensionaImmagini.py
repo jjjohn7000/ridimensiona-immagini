@@ -60,6 +60,20 @@ def program_path():
     return os.path.abspath(sys.argv[0])
 
 
+def resource_path(name):
+    """Percorso di un file di risorse (icona) accanto al programma, anche nella versione impacchettata."""
+    base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(base, name)
+
+
+def is_installed():
+    """Vero se il programma è stato installato con il Setup (accanto all'exe c'è il disinstallatore)."""
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False
+    folder = os.path.dirname(program_path())
+    return any(n.lower().startswith("unins") and n.lower().endswith(".exe") for n in os.listdir(folder))
+
+
 def components_dir():
     """Cartella in cui si trovano i componenti del programma (con Nuitka: quella di estrazione)."""
     return os.path.dirname(os.path.abspath(__file__))
@@ -98,7 +112,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.10.8 beta"
+APP_VERSION = "0.11 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -108,10 +122,16 @@ GITHUB_URL = "https://github.com/" + GITHUB_REPO
 RELEASES_URL = GITHUB_URL + "/releases"
 RELEASES_API = "https://api.github.com/repos/%s/releases" % GITHUB_REPO
 EXE_ASSET = "RidimensionaImmagini.exe"
+SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.10.8 beta - 10 dicembre 2026
+CHANGELOG = """## 0.11 beta - 13 dicembre 2026
+- Il programma ora si installa: si scarica un solo file, RidimensionaImmagini_Setup.exe, che lo installa nella cartella personale (senza bisogno di essere amministratore), con collegamento nel menu Start e icona sul desktop. Si apre più in fretta perché non deve più decomprimersi a ogni avvio.
+- L'aggiornamento automatico funziona come prima: scarica la nuova versione, ne controlla l'integrità, si aggiorna da solo e si riapre. Chi usa ancora il file .exe singolo riceve una volta la proposta di passare all'installazione.
+- Nuova icona: un uccellino bianco su una tavoletta gialla, per il programma, il collegamento e la finestra.
+
+## 0.10.8 beta - 10 dicembre 2026
 - Anteprima della qualità sui display piccoli: si apre in versione compatta (miniatura e elenco più piccoli, senza il testo di aiuto). Se a destra non c'è abbastanza spazio, la finestra principale viene spostata a sinistra e, se serve, l'anteprima si restringe, in modo che le due finestre restino affiancate. Se è molto stretta, l'elenco delle immagini si nasconde (si scorre con Precedente e Successiva).
 
 ## 0.10.7 beta - 7 dicembre 2026
@@ -253,6 +273,7 @@ def fetch_releases():
         tag = rel.get("tag_name") or ""
         assets = {a.get("name"): a for a in rel.get("assets", [])}
         exe = assets.get(EXE_ASSET, {})
+        setup = assets.get(SETUP_ASSET, {})
         out.append({
             "version": parse_version(tag),
             "label": tag.lstrip("vV").replace("-", " "),
@@ -262,6 +283,9 @@ def fetch_releases():
             "exe": exe.get("browser_download_url"),
             "exe_size": exe.get("size", 0),
             "sha": assets.get(EXE_ASSET + ".sha256", {}).get("browser_download_url"),
+            "setup": setup.get("browser_download_url"),
+            "setup_size": setup.get("size", 0),
+            "setup_sha": assets.get(SETUP_ASSET + ".sha256", {}).get("browser_download_url"),
         })
     out.sort(key=lambda r: r["version"], reverse=True)
     return out
@@ -302,6 +326,9 @@ def fetch_latest_via_web():
         "exe": base + EXE_ASSET,
         "exe_size": 0,
         "sha": base + EXE_ASSET + ".sha256",
+        "setup": base + SETUP_ASSET,
+        "setup_size": 0,
+        "setup_sha": base + SETUP_ASSET + ".sha256",
     }]
 
 
@@ -329,6 +356,14 @@ def fix_mojibake(text):
     return text
 
 
+LAST_LATEST = None
+
+
+def latest_release():
+    """La versione più recente pubblicata, letta dall'ultimo controllo."""
+    return LAST_LATEST
+
+
 def newer_releases():
     """Versioni più recenti di quella in uso. Se il servizio principale di GitHub non risponde
     (limite di controlli, blocco della rete...), prova la seconda strada."""
@@ -351,6 +386,8 @@ def newer_releases():
             raise first_error
     if not releases:
         raise NoReleases()
+    global LAST_LATEST
+    LAST_LATEST = releases[0]
     current = parse_version(APP_VERSION)
     return [r for r in releases if r["version"] > current]
 
@@ -449,6 +486,15 @@ def launch_replacement(new_exe, exe):
     env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"  # il nuovo eseguibile parte da zero
     subprocess.Popen(["cmd", "/c", bat], env=env, close_fds=True,
                      creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def launch_setup(setup_path):
+    """Avvia il Setup scaricato in modo semplificato (barra di avanzamento, nessuna domanda): chiude il
+    programma, aggiorna i file e lo riapre da solo (solo Windows)."""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEIPASS", "NUITKA_"))}
+    env["PYINSTALLER_RESET_ENVIRONMENT"] = "1"
+    subprocess.Popen([setup_path, "/SILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS",
+                      "/RELAUNCH=1"], env=env, close_fds=True)
 
 
 def insert_markup(txt, text):
@@ -640,7 +686,8 @@ Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della
 
 # 7. Aggiornamenti e novità
 All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il lavoro, se è disponibile una versione più recente. Se c'è, mostra una finestra con le novità e tre scelte:
-- Aggiorna ora: il programma scarica la nuova versione nella stessa cartella in cui si trova (anche sul Desktop o su una chiavetta), controlla che il file sia integro, poi si chiude, sostituisce il vecchio file con il nuovo e si riapre da solo, confermando l'aggiornamento. Non viene installato nulla: è solo il file del programma che viene sostituito.
+- Aggiorna ora: il programma scarica il Setup della nuova versione, controlla che il file sia integro, poi si chiude, si aggiorna (compare una breve barra di avanzamento) e si riapre da solo, confermando l'aggiornamento. Non serve essere amministratore.
+- Se usi ancora il file .exe singolo (versioni fino alla 0.10 o il file portatile), la prima volta il programma ti propone di installarlo sul computer: si apre più in fretta, compare nel menu Start e da quel momento si aggiorna con il Setup. Il vecchio file .exe puoi eliminarlo. Se rispondi "No" non lo chiede più; dal menu "?" > "Controlla aggiornamenti" puoi sempre farlo.
 - Salta questa versione: non verrà più proposta all'avvio (resta disponibile con "Controlla aggiornamenti").
 - Più tardi: la proposta ricompare alla prossima apertura.
 Dal menu "?" puoi anche:
@@ -649,7 +696,7 @@ Dal menu "?" puoi anche:
 - Controlla gli aggiornamenti all'avvio: togli la spunta per disattivare il controllo automatico.
 Per il controllo serve la connessione a Internet, ma non serve un account GitHub. Senza connessione il programma funziona normalmente e semplicemente non controlla.
 Se con "Controlla aggiornamenti" il controllo non riesce, il messaggio spiega il motivo: nessuna connessione, limite di controlli di GitHub (60 all'ora per ogni indirizzo Internet, condiviso da tutti i computer di un ufficio), antivirus o rete aziendale che bloccano il collegamento, proxy, tempo scaduto. In ogni caso puoi aprire la pagina delle versioni nel browser e scaricare a mano la versione più recente. Non viene inviato nessun dato personale né alcuna informazione sui tuoi file.
-Se il programma si trova in una cartella protetta (per esempio "Programmi"), la nuova versione viene scaricata nella cartella Download e va copiata a mano al posto di quella vecchia.
+Il programma installato si trova nella cartella personale (AppData\\Local\\Programs\\Ridimensiona Immagini): si disinstalla da "Impostazioni > App > App installate".
 
 # Formati supportati
 - In lettura: JPEG, PNG, HEIC/HEIF (le foto degli iPhone), WebP, AVIF, TIFF, BMP, GIF, JPEG 2000, PSD (Photoshop: viene letta l'immagine unita), TGA, ICO, PCX, DDS, QOI, PPM/PGM/PBM e altri formati meno diffusi. L'elenco delle estensioni riconosciute si trova in fondo alla guida.
@@ -1311,9 +1358,22 @@ def default_folder_output(folder):
 
 # --------------------------------------------------------------------------- interfaccia
 
+def set_window_icon(root):
+    """Icona dell'uccellino per la finestra principale e per tutte le altre finestre del programma."""
+    try:
+        if sys.platform == "win32":
+            root.iconbitmap(default=resource_path("RidimensionaImmagini.ico"))
+        else:
+            root._icon_img = ImageTk.PhotoImage(Image.open(resource_path("icona.png")))
+            root.iconphoto(True, root._icon_img)
+    except Exception:
+        pass
+
+
 class App:
     def __init__(self, root):
         self.root = root
+        set_window_icon(root)
         self.files = []
         self.last_out = None
         self.queue = queue.Queue()
@@ -1633,6 +1693,7 @@ class App:
         def work():
             try:
                 state["newer"] = newer_releases()
+                state["latest"] = latest_release()
             except Exception as e:
                 state["error"] = e
 
@@ -1658,7 +1719,13 @@ class App:
                 return
             newer = state["newer"]
             if not newer:
-                if manual:
+                latest = state.get("latest")
+                if (IS_PACKAGED and sys.platform == "win32" and latest and latest.get("setup") and not is_installed()
+                        and (manual or not self.cfg.get("install_declined"))):
+                    if manual:
+                        self.cfg.pop("install_declined", None)
+                    self.offer_installation(latest)
+                elif manual:
                     messagebox.showinfo(APP_NAME, "Hai già la versione più recente (%s)." % APP_VERSION)
                 return
             if not manual and parse_version(self.cfg.get("skip_version", "")) >= newer[0]["version"]:
@@ -1680,7 +1747,7 @@ class App:
             insert_markup(txt, notes)
         txt.configure(state="disabled")
 
-        can_install = IS_PACKAGED and sys.platform == "win32" and latest["exe"]
+        can_install = IS_PACKAGED and sys.platform == "win32" and (latest.get("setup") or latest["exe"])
         if can_install:
             ttk.Button(buttons, text="Aggiorna ora",
                        command=lambda: (win.destroy(), self.install_update(latest))).pack(side="left")
@@ -1697,10 +1764,13 @@ class App:
         ttk.Button(buttons, text="Salta questa versione", command=skip).pack(side="right", padx=8)
 
     def install_update(self, rel):
-        """Scarica il nuovo eseguibile, controlla l'impronta e lo installa al riavvio."""
+        """Scarica il nuovo programma, controlla l'impronta e lo installa."""
         if self.running:
             messagebox.showinfo(APP_NAME, "Attendi la fine dell'elaborazione in corso, poi riprova "
                                           "da \"?\" > \"Controlla aggiornamenti\".")
+            return
+        if rel.get("setup"):
+            self.install_via_setup(rel)
             return
         exe = program_path()
         folder = os.path.dirname(exe)
@@ -1771,6 +1841,87 @@ class App:
                 self.root.destroy()
 
         wait()
+
+    def install_via_setup(self, rel):
+        """Scarica il Setup della nuova versione, ne controlla l'impronta e lo avvia: il programma si chiude,
+        i file vengono sostituiti e il programma si riapre da solo."""
+        setup = os.path.join(tempfile.gettempdir(), "RidimensionaImmagini_Setup_%s.exe" % rel["label"].replace(" ", "_"))
+        part = setup + ".download"
+        migrating = not is_installed()
+        win = tk.Toplevel(self.root)
+        win.title("Aggiornamento - %s" % APP_NAME)
+        win.resizable(False, False)
+        win.transient(self.root)
+        body = ttk.Frame(win, padding=20)
+        body.pack()
+        msg = tk.StringVar(value="Download della versione %s in corso..." % rel["label"])
+        ttk.Label(body, textvariable=msg, width=60).pack(anchor="w")
+        bar = ttk.Progressbar(body, mode="determinate", length=420, maximum=max(1, rel.get("setup_size", 0)))
+        bar.pack(pady=10)
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        state = {"done": 0}
+
+        def work():
+            try:
+                digest = download_file(rel["setup"], part, lambda d, tot: state.update(done=d, total=tot))
+                if rel.get("setup_sha"):
+                    with _http_open(rel["setup_sha"], accept="application/octet-stream") as r:
+                        expected = r.read().decode("utf-8", "replace").split()[0].strip().lower()
+                    if expected != digest:
+                        raise RuntimeError("il file scaricato non corrisponde a quello pubblicato (impronta diversa)")
+                os.replace(part, setup)
+                state["ok"] = True
+            except Exception as e:
+                net = isinstance(e, (urllib.error.URLError, OSError)) and not isinstance(e, FileNotFoundError)
+                state["error"] = describe_net_error(e).rstrip(".") if net else friendly_error(e)
+                try:
+                    os.remove(part)
+                except OSError:
+                    pass
+
+        threading.Thread(target=work, daemon=True).start()
+
+        def wait():
+            bar.configure(maximum=max(1, state.get("total") or rel.get("setup_size") or 1), value=state["done"])
+            msg.set("Download della versione %s: %s" % (rel["label"], fmt_size(state["done"])))
+            if "ok" not in state and "error" not in state:
+                self.root.after(150, wait)
+                return
+            win.destroy()
+            if "error" in state:
+                messagebox.showwarning(APP_NAME, "Aggiornamento non riuscito: %s.\n\nPuoi scaricare la nuova "
+                                                 "versione dalla pagina che si aprirà ora." % state["error"])
+                webbrowser.open(rel["url"])
+                return
+            text = ("Versione %s scaricata.\n\nIl programma ora si chiude, viene installato e si riapre da solo." %
+                    rel["label"])
+            if migrating:
+                text += ("\n\nÈ la nuova versione con installazione: parte più in fretta e compare nel menu Start. "
+                         "Il file .exe che usi adesso non serve più e puoi eliminarlo.")
+            if messagebox.askokcancel(APP_NAME, text):
+                self.cfg["updated_from"] = APP_VERSION
+                save_config(self.cfg)
+                try:
+                    launch_setup(setup)
+                except OSError as e:
+                    messagebox.showwarning(APP_NAME, "Non è stato possibile avviare l'installazione: %s" % e)
+                    return
+                self.root.destroy()
+
+        wait()
+
+    def offer_installation(self, latest):
+        """Una sola volta, a chi usa ancora l'exe singolo: propone il passaggio alla versione installata."""
+        if self.cfg.get("install_declined"):
+            return
+        if messagebox.askyesno(APP_NAME, "Ora il programma si può installare sul computer: si apre più in fretta, "
+                                         "compare nel menu Start e si aggiorna da solo come adesso.\n\n"
+                                         "Vuoi installare la versione %s?\n\nSe rispondi No non lo chiederò più "
+                                         "(puoi sempre farlo da \"?\" > \"Controlla aggiornamenti\")." % latest["label"]):
+            self.install_update(latest)
+        else:
+            self.cfg["install_declined"] = True
+            save_config(self.cfg)
 
     def show_about(self):
         win = tk.Toplevel(self.root)
@@ -3468,6 +3619,9 @@ def run_selftest(log_path):
                 check("trascinamento dei file (tkdnd): %s" % e, False)
         else:
             check("trascinamento dei file: libreria tkinterdnd2 assente", False)
+        check("icona del programma presente", os.path.exists(resource_path("RidimensionaImmagini.ico"))
+              and os.path.exists(resource_path("icona.png")))
+        check("rilevamento installazione (non installato qui)", is_installed() in (False, True))
         lines.append("INFO    percorso del programma: %s" % program_path())
         lines.append("INFO    cartella dei componenti: %s" % components_dir())
         if IS_NUITKA:  # la pulizia deve eliminare i componenti delle versioni precedenti, non quelli in uso

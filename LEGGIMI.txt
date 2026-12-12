@@ -1,9 +1,12 @@
 RIDIMENSIONA IMMAGINI - come ottenere il file .exe
 
-Il modo più semplice: scarica RidimensionaImmagini.exe già pronto da
+Il modo più semplice: scarica RidimensionaImmagini_Setup.exe già pronto da
 https://github.com/jjjohn7000/ridimensiona-immagini/releases/latest
 
-In alternativa puoi crearlo tu:
+Avvialo: installa il programma (nel menu Start e, se vuoi, sul desktop) senza bisogno
+di essere amministratore, e poi si aggiorna da solo.
+
+In alternativa puoi creare tu il file .exe singolo:
 
 1. Installa Python da https://www.python.org/downloads/
    (durante l'installazione spunta "Add python.exe to PATH").

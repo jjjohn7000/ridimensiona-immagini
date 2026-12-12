@@ -6,9 +6,9 @@ Tutto avviene sul computer: nessun file viene inviato su Internet.
 ## Scaricare il programma
 
 Vai alla pagina **[Versioni (Releases)](https://github.com/jjjohn7000/ridimensiona-immagini/releases/latest)**,
-scarica `RidimensionaImmagini.exe` dalla sezione *Assets* e avvialo: non serve installare nulla.
+scarica `RidimensionaImmagini_Setup.exe` dalla sezione *Assets* e avvialo: installa il programma sul tuo computer, nel menu Start e (a scelta) sul desktop, senza bisogno di essere amministratore. Si disinstalla da *Impostazioni > App*.
 
-Il programma controlla da solo, all'avvio, se è disponibile una versione più recente e la installa con un clic.
+Il programma controlla da solo, all'avvio, se è disponibile una versione più recente e la installa con un clic (scarica il nuovo Setup, ne verifica l'impronta SHA-256 e riapre il programma).
 
 > Al primo avvio Windows potrebbe mostrare l'avviso *"Windows ha protetto il PC"*, perché il programma non è
 > firmato digitalmente: scegli **Ulteriori informazioni → Esegui comunque**.
@@ -33,7 +33,7 @@ py -m pip install pillow pillow-heif tkinterdnd2
 py RidimensionaImmagini.py
 ```
 
-Per creare l'eseguibile su Windows basta avviare `Crea_EXE.bat`, che usa `RidimensionaImmagini.spec` e alla fine
+L'icona si disegna con `crea_icona.py` (uccellino bianco su tavoletta gialla). Il programma si compila come cartella con `RidimensionaImmagini.spec` e si impacchetta con Inno Setup (`RidimensionaImmagini.iss`); lo fa in automatico GitHub. Per creare l'eseguibile singolo su Windows basta avviare `Crea_EXE.bat`, che usa `RidimensionaImmagini.spec` e alla fine
 esegue la prova automatica (`RidimensionaImmagini.exe --autotest risultato.txt`).
 
 ### Pubblicare una nuova versione
