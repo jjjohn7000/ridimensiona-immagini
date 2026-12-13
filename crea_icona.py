@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Crea l'icona del programma: uccellino bianco su tavoletta gialla pastello.
+"""Crea l'icona del programma: uccellino bianco su tavoletta azzurra pastello.
 Legge la sagoma da uccellino.png (maschera: bianco = uccellino, nero = sfondo), la capovolge verso destra
 e crea RidimensionaImmagini.ico (16-256 px) e icona.png (256 px).
 Si usa solo se si vuole cambiare il disegno."""
@@ -8,7 +8,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 here = os.path.dirname(os.path.abspath(__file__))
 S = 1024                    # disegno in grande, poi ridotto
-TILE = (243, 203, 111, 255)  # #F3CB6F
+TILE = (159, 187, 232, 255)  # #9FBBE8, azzurro pastello
 QUOTA = 0.76                # larghezza dell'uccellino rispetto alla tavoletta
 SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 
