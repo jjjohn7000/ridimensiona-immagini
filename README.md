@@ -33,7 +33,7 @@ py -m pip install pillow pillow-heif tkinterdnd2
 py RidimensionaImmagini.py
 ```
 
-L'icona si disegna con `crea_icona.py` (uccellino bianco su tavoletta azzurra). Il programma si compila come cartella con `RidimensionaImmagini.spec` e si impacchetta con Inno Setup (`RidimensionaImmagini.iss`); lo fa in automatico GitHub. Per creare l'eseguibile singolo su Windows basta avviare `Crea_EXE.bat`, che usa `RidimensionaImmagini.spec` e alla fine
+L'icona si disegna con `crea_icona.py` (uccellino bianco su tavoletta verde). Il programma si compila come cartella con `RidimensionaImmagini.spec` e si impacchetta con Inno Setup (`RidimensionaImmagini.iss`); lo fa in automatico GitHub. Per creare l'eseguibile singolo su Windows basta avviare `Crea_EXE.bat`, che usa `RidimensionaImmagini.spec` e alla fine
 esegue la prova automatica (`RidimensionaImmagini.exe --autotest risultato.txt`).
 
 ### Pubblicare una nuova versione

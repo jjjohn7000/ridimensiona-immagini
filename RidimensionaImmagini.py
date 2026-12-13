@@ -112,7 +112,7 @@ def clean_old_extractions():
 
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.11.2 beta"
+APP_VERSION = "0.11.3 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
@@ -126,7 +126,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.11.2 beta - 13 dicembre 2026
+CHANGELOG = """## 0.11.3 beta - 13 dicembre 2026
+- La tavoletta dell'icona è ora verde foglia, con l'uccellino bianco: vale per il programma, il Setup, i collegamenti e la finestra.
+
+## 0.11.2 beta - 13 dicembre 2026
 - La tavoletta dell'icona è ora azzurro pastello, con l'uccellino bianco: vale per il programma, il Setup, i collegamenti e la finestra.
 
 ## 0.11.1 beta - 13 dicembre 2026
