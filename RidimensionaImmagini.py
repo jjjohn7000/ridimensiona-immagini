@@ -30,19 +30,11 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
-from PIL import Image, ImageOps, ImageTk, features
+from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
-try:
-    from tkinterdnd2 import TkinterDnD, DND_FILES
-    HAS_DND = True
-except Exception:
-    HAS_DND = False
-
-try:
-    from pillow_heif import register_heif_opener
-    register_heif_opener()
-except Exception:
-    pass
+APP_NAME = "Ridimensiona Immagini"
+APP_VERSION = "0.12 beta"
+AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
 IS_NUITKA = "__compiled__" in globals()
@@ -64,6 +56,108 @@ def resource_path(name):
     """Percorso di un file di risorse (icona) accanto al programma, anche nella versione impacchettata."""
     base = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
     return os.path.join(base, name)
+
+
+# --------------------------------------------------------------------------- schermata di avvio
+
+SPLASH_KEY = (215, 219, 226)   # colore reso trasparente dagli angoli arrotondati (Windows)
+EARLY_ROOT = None              # finestra principale creata subito, insieme alla schermata di avvio
+_SPLASH = None
+
+
+def set_dpi_aware():
+    if sys.platform == "win32":
+        try:  # testo nitido sugli schermi ad alta risoluzione
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(1)
+        except Exception:
+            pass
+
+
+def splash_font(bold, size):
+    """Carattere della schermata di avvio: Segoe UI su Windows, un altro carattere pulito altrove."""
+    names = (["segoeuib.ttf", "arialbd.ttf", "DejaVuSans-Bold.ttf"] if bold
+             else ["segoeui.ttf", "arial.ttf", "DejaVuSans.ttf"])
+    for n in names:
+        try:
+            return ImageFont.truetype(n, size)
+        except Exception:
+            continue
+    return ImageFont.load_default()
+
+
+def make_splash_image(scale=1.0):
+    """Disegna la schermata di avvio: riquadro bianco, icona a sinistra, nome, versione e 'Caricamento in corso...'."""
+    k = 3  # si disegna in grande e poi si riduce, per avere bordi lisci
+    w, h = int(580 * scale), int(262 * scale)
+    big = Image.new("RGBA", (w * k, h * k), SPLASH_KEY + (255,))
+    d = ImageDraw.Draw(big)
+    d.rounded_rectangle((0, 0, w * k - 1, h * k - 1), radius=int(24 * scale * k), fill=(255, 255, 255, 255),
+                        outline=(214, 218, 224, 255), width=max(1, int(2 * scale * k)))
+    try:
+        ic = Image.open(resource_path("icona.png")).convert("RGBA")
+        side = int(148 * scale * k)
+        big.alpha_composite(ic.resize((side, side), Image.LANCZOS), (int(36 * scale * k), int(57 * scale * k)))
+    except Exception:
+        pass
+
+    def text(x, y, t, bold, size, col):
+        d.text((int(x * scale * k), int(y * scale * k)), t, font=splash_font(bold, int(size * scale * k)), fill=col)
+
+    text(208, 66, APP_NAME, True, 26, (30, 38, 50, 255))
+    text(208, 118, "Versione " + APP_VERSION, False, 18, (85, 92, 104, 255))
+    text(208, 156, "Caricamento in corso\u2026", False, 15, (160, 166, 176, 255))
+    return big.resize((w, h), Image.LANCZOS).convert("RGB")
+
+
+def show_splash():
+    """Mostra subito la schermata di avvio, prima di caricare il resto. Resta ferma al centro e non sta sopra alle altre finestre."""
+    global EARLY_ROOT, _SPLASH
+    try:
+        set_dpi_aware()
+        root = tk.Tk()
+        root.withdraw()
+        scale = min(3.0, max(1.0, root.winfo_fpixels("1i") / 96.0))
+        img = make_splash_image(scale)
+        top = tk.Toplevel(root)
+        top.overrideredirect(True)
+        top._img = ImageTk.PhotoImage(img)
+        tk.Label(top, image=top._img, bd=0, highlightthickness=0, bg="#%02x%02x%02x" % SPLASH_KEY).pack()
+        if sys.platform == "win32":
+            top.attributes("-transparentcolor", "#%02x%02x%02x" % SPLASH_KEY)
+        x = (root.winfo_screenwidth() - img.width) // 2
+        y = (root.winfo_screenheight() - img.height) // 2
+        top.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        top.update()
+        EARLY_ROOT, _SPLASH = root, top
+    except Exception:
+        EARLY_ROOT = _SPLASH = None
+
+
+def close_splash():
+    global _SPLASH
+    try:
+        if _SPLASH is not None:
+            _SPLASH.destroy()
+    except Exception:
+        pass
+    _SPLASH = None
+
+
+if __name__ == "__main__" and not (len(sys.argv) >= 2 and sys.argv[1] == "--autotest"):
+    show_splash()
+
+try:
+    from tkinterdnd2 import TkinterDnD, DND_FILES
+    HAS_DND = True
+except Exception:
+    HAS_DND = False
+
+try:
+    from pillow_heif import register_heif_opener
+    register_heif_opener()
+except Exception:
+    pass
 
 
 def is_installed():
@@ -111,9 +205,6 @@ def clean_old_extractions():
         pass
 
 
-APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.11.3 beta"
-AUTHOR_NAME = "Giovanni Orlando"
 
 # --------------------------------------------------------------------------- aggiornamenti
 
@@ -126,7 +217,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.11.3 beta - 13 dicembre 2026
+CHANGELOG = """## 0.12 beta - 13 dicembre 2026
+- Nuova schermata di avvio: appena apri il programma compare un riquadro con l'icona, il nome, la versione e la scritta "Caricamento in corso...", che sparisce quando la finestra principale è pronta. Non resta mai sopra ai messaggi di avvio, come quello dell'aggiornamento.
+
+## 0.11.3 beta - 13 dicembre 2026
 - La tavoletta dell'icona è ora verde foglia, con l'uccellino bianco: vale per il programma, il Setup, i collegamenti e la finestra.
 
 ## 0.11.2 beta - 13 dicembre 2026
@@ -3632,6 +3726,11 @@ def run_selftest(log_path):
         check("icona del programma presente", os.path.exists(resource_path("RidimensionaImmagini.ico"))
               and os.path.exists(resource_path("icona.png")))
         check("rilevamento installazione (non installato qui)", is_installed() in (False, True))
+        try:
+            sp = make_splash_image(1.0)
+            check("schermata di avvio disegnata (%dx%d)" % sp.size, sp.size == (580, 262))
+        except Exception as e:
+            check("schermata di avvio: %s" % e, False)
         lines.append("INFO    percorso del programma: %s" % program_path())
         lines.append("INFO    cartella dei componenti: %s" % components_dir())
         if IS_NUITKA:  # la pulizia deve eliminare i componenti delle versioni precedenti, non quelli in uso
@@ -3662,21 +3761,26 @@ def main():
     # --misura-avvio <file>: scrive nel file quando la finestra è pronta e si chiude (misura del tempo di apertura)
     measure = sys.argv[2] if len(sys.argv) >= 3 and sys.argv[1] == "--misura-avvio" else None
     SKIP_STARTUP_CHECK = bool(measure)
-    if sys.platform == "win32":
-        try:  # testo nitido sugli schermi ad alta risoluzione
-            import ctypes
-            ctypes.windll.shcore.SetProcessDpiAwareness(1)
-        except Exception:
-            pass
-    root = None
-    if HAS_DND:
+    set_dpi_aware()
+    root = EARLY_ROOT
+    if root is not None:  # creata subito con la schermata di avvio: si aggiunge il trascinamento dei file
+        if HAS_DND:
+            try:
+                root.TkdndVersion = TkinterDnD._require(root)
+            except Exception:
+                HAS_DND = False
+    elif HAS_DND:
         try:
             root = TkinterDnD.Tk()
         except Exception:  # componente del trascinamento non disponibile: si continua senza
             HAS_DND = False
     if root is None:
         root = tk.Tk()
-    App(root)
+    try:
+        App(root)
+    finally:
+        close_splash()  # prima di qualsiasi messaggio di avvio
+        root.deiconify()
     if measure:
         def ready():
             root.update()
