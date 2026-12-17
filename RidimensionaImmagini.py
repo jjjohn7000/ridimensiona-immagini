@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.14 beta"
+APP_VERSION = "0.15 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -219,7 +219,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.14 beta - 17 dicembre 2026
+CHANGELOG = """## 0.15 beta - 17 dicembre 2026
+- Nuovo cursore "Intensità dell'IA" (0-100%), nelle impostazioni e nell'anteprima: mescola il risultato dell'IA con il ridimensionamento normale, così puoi scegliere quanto far intervenire l'IA. Nell'anteprima il risultato si aggiorna subito, senza rifare il calcolo dell'IA.
+
+## 0.14 beta - 17 dicembre 2026
 - Nell'opzione "Ingrandisci / migliora con l'IA" c'è la nuova voce "1× (solo qualità)": con "Mantieni le dimensioni originali" l'immagine resta della stessa misura, ma l'IA ne toglie sgranatura e artefatti e ne migliora la nitidezza. Tempi simili al 4×.
 
 ## 0.13 beta - 17 dicembre 2026
@@ -738,6 +741,7 @@ Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un
 - Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore. Con "1× (solo qualità)" l'immagine resta della stessa misura e l'IA ne toglie sgranatura e artefatti migliorandone la nitidezza (tempi simili al 4×; su foto già nitide il miglioramento è poco visibile e può dare un aspetto un po' "liscio").
 - Livello "Veloce": modello piccolo già incluso nel programma. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine); si scarica la prima volta che lo scegli e resta nel computer.
 - Il programma usa la scheda video se può, altrimenti il processore. Con molte immagini grandi l'elaborazione può durare a lungo: l'avanzamento è indicato in basso.
+- "Intensità dell'IA": 100% è l'effetto pieno; abbassandola si mescola il risultato dell'IA con il ridimensionamento normale (0% = come senza IA). Utile per ridurre l'aspetto troppo "liscio" o le alterazioni del testo piccolo. Il cursore c'è anche nell'anteprima e il risultato si aggiorna subito.
 - Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
 Attenzione: l'IA inventa dettagli plausibili. Su foto e screenshot di solito va bene, ma sul testo piccolo può alterare le lettere e le cifre: controlla il risultato nell'anteprima prima di usarlo in documenti ufficiali.
 
@@ -1043,8 +1047,15 @@ def load_base(path, s, scale=1.0):
     box = (max(0.0, box[0] / kx), max(0.0, box[1] / ky),
            min(float(im.width), box[2] / kx), min(float(im.height), box[3] / ky))
     if use_ai:
+        base_im = im
         im = ia.ingrandisci_con_memoria(path, im, (tw, th), box, s.get("ai_level", "veloce"),
                                         s.get("_ai_cb"), s.get("_ai_cancel"))
+        k = max(0, min(100, int(s.get("ai_strength", 100)))) / 100.0
+        if k < 0.999:  # intensità ridotta: si mescola il risultato dell'IA con il ridimensionamento normale
+            plain = base_im.resize((tw, th), LANCZOS, box=box)
+            if plain.mode != im.mode:
+                plain = plain.convert(im.mode)
+            im = Image.blend(plain, im, k)
     elif (tw, th) != im.size or box != (0, 0, im.width, im.height):
         im = im.resize((tw, th), LANCZOS, box=box)
     return im, icc, fmt, scale
@@ -1664,9 +1675,22 @@ class App:
         self.ai_level = tk.StringVar(value=self.ai_levels[0])
         self.cmb_ai_l = ttk.Combobox(gai, textvariable=self.ai_level, values=self.ai_levels, state="readonly", width=30)
         self.cmb_ai_l.pack(side="left", padx=4)
+        self.ai_strength = tk.IntVar(value=100)
+        gst = ttk.Frame(gp)
+        gst.grid(row=5, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 6))
+        self.lbl_ai_s = ttk.Label(gst, text="Intensità dell'IA:")
+        self.lbl_ai_s.pack(side="left")
+        self.scl_ai = ttk.Scale(gst, from_=0, to=100, orient="horizontal", length=200, variable=self.ai_strength,
+                                command=lambda v: self.ai_strength.set(int(round(float(v) / 5.0) * 5)))
+        self.scl_ai.pack(side="left", padx=8)
+        self.lbl_ai_pct = ttk.Label(gst, width=5)
+        self.lbl_ai_pct.pack(side="left")
+        self.gst = gst
+        self.ai_strength.trace_add("write", lambda *a: self.lbl_ai_pct.configure(text="%d%%" % self.ai_strength.get()))
+        self.lbl_ai_pct.configure(text="100%")
         self.ai_hint = tk.StringVar()
         self.lbl_ai_hint = ttk.Label(gp, textvariable=self.ai_hint, foreground="#555", wraplength=700, justify="left")
-        self.lbl_ai_hint.grid(row=5, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 8))
+        self.lbl_ai_hint.grid(row=6, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 8))
         self.lbl_ai_hint.grid_remove()
 
         # --- peso dei file
@@ -2312,6 +2336,8 @@ class App:
         self.cmb_ai_f.configure(state="readonly" if ai and not resize else "disabled")
         self.lbl_ai_f.configure(state="normal" if ai and not resize else "disabled")
         self.cmb_ai_l.configure(state="readonly" if ai else "disabled")
+        self.scl_ai.configure(state="normal" if ai else "disabled")
+        self.lbl_ai_s.configure(state="normal" if ai else "disabled")
         self.lbl_ai_l.configure(state="normal" if ai else "disabled")
         if not ai:
             self.ai_hint.set("")
@@ -2414,6 +2440,7 @@ class App:
             "weight_fmt": label_to_fmt[self.fmt_weight],
             "quality": quality, "suffix": self.suffix.get(),
             "ai": self.ai.get(), "ai_level": "qualita" if self.ai_level.get() == self.ai_levels[1] else "veloce",
+            "ai_strength": int(self.ai_strength.get()),
             "ai_factor": 4 if self.ai_factor.get().startswith("4") else (1 if self.ai_factor.get().startswith("1") else 2),
         }
 
@@ -3085,6 +3112,18 @@ class PreviewWindow:
         self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=330)
         for w in (self.lbl_before, self.lbl_after, self.lbl_low):
             w.pack(fill="x", padx=8, pady=1)
+        # intensità dell'IA: è la stessa della finestra principale, il risultato si aggiorna da solo
+        self.ai_row = ttk.Frame(ctl)
+        self.ai_row.grid(row=6, column=0, columnspan=8, sticky="w", pady=(6, 0))
+        ttk.Label(self.ai_row, text="Intensità dell'IA:").pack(side="left")
+        ttk.Scale(self.ai_row, from_=0, to=100, orient="horizontal", length=170, variable=self.app.ai_strength,
+                  command=lambda v: self.app.ai_strength.set(int(round(float(v) / 5.0) * 5))).pack(side="left", padx=8)
+        self.ai_pct = ttk.Label(self.ai_row, width=5, text="%d%%" % self.app.ai_strength.get())
+        self.ai_pct.pack(side="left")
+        self.app.ai_strength.trace_add("write", lambda *a: self.ai_pct.winfo_exists() and self.ai_pct.configure(
+            text="%d%%" % self.app.ai_strength.get()))
+        if not self.s.get("ai"):
+            self.ai_row.grid_remove()
 
         # --- riquadri prima / dopo, a tutta larghezza
         panes = ttk.Frame(win, padding=(12, 8, 12, 0))
@@ -3329,6 +3368,10 @@ class PreviewWindow:
 
     def apply_settings(self, new):
         self.s = new
+        if new.get("ai"):
+            self.ai_row.grid()
+        else:
+            self.ai_row.grid_remove()
         self.gen += 1
         if self.batch_running:
             self.cancel.set()
@@ -3870,6 +3913,14 @@ def run_selftest(log_path):
                   out_t.size == (100, 75) and ia.disponibile("veloce"))
             out_1 = ia.ingrandisci(im_t, (40, 30), (0, 0, 40, 30), "veloce")
             check("miglioramento con l'IA senza cambiare i pixel (1×)", out_1.size == (40, 30))
+            fp = os.path.join(tempfile.mkdtemp(), "t.png")
+            Image.effect_noise((60, 40), 30).convert("RGB").save(fp)
+            b0 = load_base(fp, {"resize": False, "ai": True, "ai_level": "veloce", "ai_factor": 1, "ai_strength": 0})[0]
+            b5 = load_base(fp, {"resize": False, "ai": True, "ai_level": "veloce", "ai_factor": 1, "ai_strength": 50})[0]
+            with Image.open(fp) as o:
+                o0 = o.convert("RGB")
+            check("intensità dell'IA (0% = originale, 50% = mescolata)", b0.size == (60, 40)
+                  and b0.tobytes() == o0.tobytes() and b5.tobytes() != o0.tobytes())
         except ImportError:
             check("ingrandimento con l'IA: componente onnxruntime assente", False)
         except Exception as e:
