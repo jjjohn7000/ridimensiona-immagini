@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.18 beta"
+APP_VERSION = "0.18.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.18 beta - 17 dicembre 2026
+CHANGELOG = """## 0.18.1 beta - 17 dicembre 2026
+- Durante l'elaborazione i nomi di file troppo lunghi, mostrati nella riga di stato, vengono accorciati al centro (inizio…fine) e non allargano più la finestra. Lo stesso nell'anteprima.
+
+## 0.18 beta - 17 dicembre 2026
 - Tolto l'ingrandimento con l'IA introdotto nelle versioni 0.13-0.17: il programma torna leggero (Setup e file .exe di nuovo di circa 20 e 28 MB) e con le tre sezioni di prima: Dimensioni, Peso dei file, Salvataggio.
 - Restano le novità di scansione e arresto della 0.16: ricerca delle cartelle in secondo piano, pulsante Ferma, elenco bloccato durante il lavoro e salvataggio dei file senza immagini a metà.
 
@@ -961,6 +964,14 @@ def write_file(path, data):
     os.replace(tmp, path)
 
 
+def short_name(name, n=45):
+    """Accorcia un nome troppo lungo al centro (resta visibile la fine, con l'estensione): inizio…fine."""
+    if len(name) <= n:
+        return name
+    tail = min(14, n // 3)
+    return name[:n - 1 - tail] + "…" + name[len(name) - tail:]
+
+
 def fmt_size(n):
     if n >= 1024 * 1024:
         return ("%.2f MB" % (n / 1024 / 1024)).replace(".", ",")
@@ -1154,8 +1165,8 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     if not (s["per_file"] or s["total"]):
         report("max", n)
         for i, (path, out_dir) in enumerate(jobs, 1):
-            stato[0] = "Elaborazione %d di %d (%s)" % (i, n, os.path.basename(path))
-            report("status", "Elaborazione %d di %d: %s" % (i, n, os.path.basename(path)))
+            stato[0] = "Elaborazione %d di %d (%s)" % (i, n, short_name(os.path.basename(path)))
+            report("status", "Elaborazione %d di %d: %s" % (i, n, short_name(os.path.basename(path))))
             try:
                 im, icc, src_fmt, _ = load_base(path, s)
                 fmt = s["out_fmt"]
@@ -1208,7 +1219,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     report("max", n)
     for i, job in enumerate(jobs, 1):
         path = job[0]
-        report("status", "Analisi delle immagini: %d di %d: %s" % (i, n, os.path.basename(path)))
+        report("status", "Analisi delle immagini: %d di %d: %s" % (i, n, short_name(os.path.basename(path))))
         try:
             w, h = target_size(path, s)
             ps = min(1.0, math.sqrt(PREVIEW_PIXELS / (w * h)))
@@ -1253,7 +1264,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
         levels = []
         for i, job in enumerate(list(valid), 1):
             path, out_dir = job
-            report("status", "Peso per immagine: %d di %d: %s" % (i, len(est), os.path.basename(path)))
+            report("status", "Peso per immagine: %d di %d: %s" % (i, len(est), short_name(os.path.basename(path))))
             try:
                 memo = {}
 
@@ -1372,7 +1383,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     report("max", len(best))
     total = 0
     for i, ((path, out_dir), data, idx) in enumerate(best, 1):
-        report("status", "Salvataggio %d di %d: %s" % (i, len(best), os.path.basename(path)))
+        report("status", "Salvataggio %d di %d: %s" % (i, len(best), short_name(os.path.basename(path))))
         try:
             if plan is not None:
                 plan[path] = (len(data), ladder[idx][0], ladder[idx][1], fmt)
@@ -1737,7 +1748,7 @@ class App:
         self.progress = ttk.Progressbar(root, mode="determinate")
         self.progress.grid(row=4, column=0, sticky="ew", padx=10, pady=(10, 2))
         self.status = tk.StringVar(value="Pronto.")
-        ttk.Label(root, textvariable=self.status).grid(row=5, column=0, sticky="w", padx=10)
+        ttk.Label(root, textvariable=self.status, width=1, anchor="w").grid(row=5, column=0, sticky="ew", padx=10)  # width=1: il testo non allarga mai la finestra
 
         cf = ttk.Frame(root)
         cf.grid(row=6, column=0, sticky="w", padx=10, pady=(6, 12))
@@ -3191,7 +3202,7 @@ class PreviewWindow:
         bottom.grid(row=2, column=0, sticky="ew")
         ttk.Button(bottom, text="Precedente", command=lambda: self.step(-1)).pack(side="left")
         self.where = tk.StringVar()
-        ttk.Label(bottom, textvariable=self.where).pack(side="left", padx=10)
+        ttk.Label(bottom, textvariable=self.where).pack(side="left", padx=10)  # (testo già accorciato)
         ttk.Button(bottom, text="Successiva", command=lambda: self.step(1)).pack(side="left")
         ttk.Button(bottom, text="Chiudi", width=12, command=self.close).pack(side="right")
         ttk.Label(bottom, foreground="#555", text="Impostazioni della finestra principale, aggiornate in automatico.").pack(side="right", padx=14)
@@ -3434,7 +3445,7 @@ class PreviewWindow:
         self.show_message("Calcolo in corso...")
         items = self.tree.get_children()
         pos = items.index(str(self.index[self.cur])) + 1 if str(self.index[self.cur]) in items else 0
-        self.where.set("Immagine %d di %d  -  %s" % (pos, len(self.paths), self.cur))
+        self.where.set("Immagine %d di %d  -  %s" % (pos, len(self.paths), short_name(self.cur, 70)))
         self.tasks.put((self.token, self.gen, self.cur, self.next_path(), dict(self.s)))
 
     def view_worker(self):
