@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.13 beta"
+APP_VERSION = "0.14 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -219,7 +219,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.13 beta - 17 dicembre 2026
+CHANGELOG = """## 0.14 beta - 17 dicembre 2026
+- Nell'opzione "Ingrandisci / migliora con l'IA" c'è la nuova voce "1× (solo qualità)": con "Mantieni le dimensioni originali" l'immagine resta della stessa misura, ma l'IA ne toglie sgranatura e artefatti e ne migliora la nitidezza. Tempi simili al 4×.
+
+## 0.13 beta - 17 dicembre 2026
 - Nuova opzione facoltativa "Ingrandisci con l'IA", nella sezione delle dimensioni: ingrandisce immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, sul tuo computer e senza inviare nulla a internet. Livello "Veloce" (incluso nel programma) o "Qualità" (più lento, si scarica una volta sola). Con "Ridimensiona a" agisce solo sulle immagini che diventano più grandi; con "Mantieni le dimensioni originali" ingrandisce di 2 o 4 volte.
 - I modelli sono quelli di Real-ESRGAN (licenza BSD 3-Clause), citati nel file modelli\\LICENZA_MODELLI.txt.
 
@@ -732,7 +735,7 @@ L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia
 ## Ingrandisci con l'IA (facoltativo)
 Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Ingrandisci con l'IA". Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
 - Se hai scelto "Ridimensiona a", l'IA lavora solo sulle immagini che diventano più grandi dell'originale; le altre si ridimensionano come sempre. Con l'IA attiva la casella "Non ingrandire le immagini piccole" non conta.
-- Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore.
+- Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore. Con "1× (solo qualità)" l'immagine resta della stessa misura e l'IA ne toglie sgranatura e artefatti migliorandone la nitidezza (tempi simili al 4×; su foto già nitide il miglioramento è poco visibile e può dare un aspetto un po' "liscio").
 - Livello "Veloce": modello piccolo già incluso nel programma. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine); si scarica la prima volta che lo scegli e resta nel computer.
 - Il programma usa la scheda video se può, altrimenti il processore. Con molte immagini grandi l'elaborazione può durare a lungo: l'avanzamento è indicato in basso.
 - Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
@@ -980,7 +983,7 @@ def _plan_dims(W, H, s):
     """Dimensioni finali (alla scala 1) e riquadro sorgente per un'immagine raddrizzata W × H."""
     if s["resize"]:
         return compute_geometry(W, H, s["tw"], s["th"], s["mode"], s["no_upscale"])
-    if s.get("ai"):  # senza dimensioni indicate, l'IA ingrandisce di 2 o 4 volte
+    if s.get("ai"):  # senza dimensioni indicate, l'IA ingrandisce di 1 (solo qualità), 2 o 4 volte
         f = int(s.get("ai_factor", 2))
         return W * f, H * f, (0, 0, W, H)
     return W, H, (0, 0, W, H)
@@ -1018,7 +1021,8 @@ def load_base(path, s, scale=1.0):
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
         f = max(tw / (box[2] - box[0]), th / (box[3] - box[1]))  # pixel finali per pixel sorgente
         # ingrandimento con l'IA: solo alla misura piena e solo quando l'immagine diventa davvero più grande
-        use_ai = bool(s.get("ai")) and scale >= 0.999 and f > 1.0001
+        # (con fattore 1× le dimensioni restano quelle originali e l'IA migliora soltanto la qualità)
+        use_ai = bool(s.get("ai")) and scale >= 0.999 and (f > 1.0001 or not s.get("resize"))
         if use_ai:
             f = 1.0  # niente decodifica ridotta
         if f <= 0.5 and im.format in ("JPEG", "MPO"):
@@ -1646,13 +1650,14 @@ class App:
         self.ai = tk.BooleanVar(value=False)
         gai = ttk.Frame(gp)
         gai.grid(row=4, column=0, columnspan=6, sticky="w", padx=10, pady=(0, 6))
-        ttk.Checkbutton(gai, text="Ingrandisci con l'IA (immagini e screenshot)", variable=self.ai,
+        ttk.Checkbutton(gai, text="Ingrandisci / migliora con l'IA (immagini e screenshot)", variable=self.ai,
                         command=self.update_state).pack(side="left")
         self.lbl_ai_f = ttk.Label(gai, text="Ingrandimento:")
         self.lbl_ai_f.pack(side="left", padx=(16, 0))
         self.ai_factor = tk.StringVar(value="2×")
-        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["2×", "4×"], state="readonly", width=4)
+        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["1× (solo qualità)", "2×", "4×"], state="readonly", width=16)
         self.cmb_ai_f.pack(side="left", padx=(4, 12))
+        self.cmb_ai_f.bind("<<ComboboxSelected>>", lambda e: self.update_state())
         self.lbl_ai_l = ttk.Label(gai, text="Livello:")
         self.lbl_ai_l.pack(side="left")
         self.ai_levels = ["Veloce", "Qualità (più lento, da scaricare)"]
@@ -2317,8 +2322,12 @@ class App:
                              "le altre si ridimensionano come sempre.")
         else:
             self.lbl_ai_hint.grid()
-            self.ai_hint.set("Ogni immagine viene ingrandita di 2 o 4 volte con l'IA. Per ottenere una misura precisa "
-                             "scegli \"Ridimensiona a\".")
+            if self.ai_factor.get().startswith("1"):
+                self.ai_hint.set("Le immagini restano della stessa misura: l'IA toglie sgranatura e artefatti e ne "
+                                 "migliora la nitidezza. Su foto già nitide il miglioramento è poco visibile.")
+            else:
+                self.ai_hint.set("Ogni immagine viene ingrandita di 2 o 4 volte con l'IA. Per ottenere una misura "
+                                 "precisa scegli \"Ridimensiona a\".")
 
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
@@ -2405,7 +2414,7 @@ class App:
             "weight_fmt": label_to_fmt[self.fmt_weight],
             "quality": quality, "suffix": self.suffix.get(),
             "ai": self.ai.get(), "ai_level": "qualita" if self.ai_level.get() == self.ai_levels[1] else "veloce",
-            "ai_factor": 4 if self.ai_factor.get().startswith("4") else 2,
+            "ai_factor": 4 if self.ai_factor.get().startswith("4") else (1 if self.ai_factor.get().startswith("1") else 2),
         }
 
     # --- ingrandimento con l'IA
@@ -3859,6 +3868,8 @@ def run_selftest(log_path):
             out_t = ia.ingrandisci(im_t, (100, 75), (0, 0, 40, 30), "veloce")
             check("ingrandimento con l'IA (modello Veloce, %s)" % ia.provider()[0].replace("ExecutionProvider", ""),
                   out_t.size == (100, 75) and ia.disponibile("veloce"))
+            out_1 = ia.ingrandisci(im_t, (40, 30), (0, 0, 40, 30), "veloce")
+            check("miglioramento con l'IA senza cambiare i pixel (1×)", out_1.size == (40, 30))
         except ImportError:
             check("ingrandimento con l'IA: componente onnxruntime assente", False)
         except Exception as e:
