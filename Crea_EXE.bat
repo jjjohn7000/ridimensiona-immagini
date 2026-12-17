@@ -15,7 +15,7 @@ if not defined PY (
 )
 
 echo [1/3] Installazione dei componenti necessari...
-%PY% -m pip install --upgrade pip pillow pillow-heif tkinterdnd2 pyinstaller
+%PY% -m pip install --upgrade pip pillow pillow-heif tkinterdnd2 numpy onnxruntime-directml pyinstaller
 if errorlevel 1 goto errore
 
 echo.

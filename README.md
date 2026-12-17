@@ -16,6 +16,7 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 ## Cosa fa
 
 - **Un solo elenco per immagini e cartelle** (anche mescolate e trascinate), con le sottocartelle e la struttura delle cartelle mantenuta.
+- **Ingrandisci con l'IA** (facoltativo, solo immagini e screenshot): ingrandisce con più dettaglio di un ingrandimento normale, sul tuo computer. Livello Veloce (incluso) o Qualità (si scarica una volta). Usa i modelli Real-ESRGAN (BSD 3-Clause, vedi `modelli/LICENZA_MODELLI.txt`); `crea_modelli.py` li ricrea dai pesi ufficiali.
 - **Dimensioni in pixel**: adatta, riempi e ritaglia, deforma; oppure mantiene le dimensioni originali.
 - **Peso dei file**: peso massimo per ogni immagine e/o peso massimo totale di tutte le immagini, con scelta
   automatica della qualità.
@@ -29,7 +30,7 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 Il programma è un unico file Python: `RidimensionaImmagini.py` (Python 3.9 o successivo).
 
 ```
-py -m pip install pillow pillow-heif tkinterdnd2
+py -m pip install pillow pillow-heif tkinterdnd2 numpy onnxruntime
 py RidimensionaImmagini.py
 ```
 

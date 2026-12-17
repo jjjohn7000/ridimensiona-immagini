@@ -8,17 +8,23 @@ from PyInstaller.utils.hooks import collect_all
 
 ONEFILE = os.environ.get("RI_ONEFILE") == "1"
 
-datas, binaries, hiddenimports = [("RidimensionaImmagini.ico", "."), ("icona.png", ".")], [], ["PIL.ImageTk", "PIL._imagingtk", "PIL._tkinter_finder"]
-for pkg in ("tkinterdnd2", "pillow_heif"):
-    d, b, h = collect_all(pkg)
+datas = [("RidimensionaImmagini.ico", "."), ("icona.png", "."),
+         ("modelli/realesr-general-x4v3.onnx", "modelli"), ("modelli/LICENZA_MODELLI.txt", "modelli")]
+binaries, hiddenimports = [], ["PIL.ImageTk", "PIL._imagingtk", "PIL._tkinter_finder"]
+# onnxruntime e numpy servono all'ingrandimento con l'IA (se onnxruntime non è installato il programma si crea lo stesso, senza IA)
+for pkg in ("tkinterdnd2", "pillow_heif", "onnxruntime", "numpy"):
+    try:
+        d, b, h = collect_all(pkg)
+    except Exception:
+        continue
     datas += d
     binaries += b
     hiddenimports += h
 
 # Librerie che il programma non usa, anche se fossero installate sul computer che crea l'exe
-# (es. PyMuPDF, usata fino alla 0.9.10 per i PDF, o numpy, che Pillow cerca facoltativamente).
-EXCLUDES = ["pymupdf", "fitz", "numpy", "onnxruntime", "networkx", "pandas",
-            "matplotlib", "scipy", "IPython", "yaml", "tabulate", "psutil"]
+# (es. PyMuPDF, usata fino alla 0.9.10 per i PDF).
+EXCLUDES = ["pymupdf", "fitz", "networkx", "pandas",
+            "matplotlib", "scipy", "IPython", "yaml", "tabulate", "psutil", "onnx", "torch"]
 
 a = Analysis(
     ["RidimensionaImmagini.py"],
@@ -31,7 +37,8 @@ a = Analysis(
 
 def unused(path):
     path = path.replace("\\", "/")
-    return path.startswith(("pymupdf/", "pymupdf4llm/", "onnxruntime/", "numpy/", "numpy.libs/"))
+    return path.startswith(("pymupdf/", "pymupdf4llm/", "onnxruntime/tools/", "onnxruntime/transformers/",
+                            "onnxruntime/quantization/", "onnxruntime/datasets/", "numpy/tests/", "numpy/f2py/"))
 
 
 a.datas = [x for x in a.datas if not unused(x[0])]

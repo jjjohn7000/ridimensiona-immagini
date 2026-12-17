@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.12.1 beta"
+APP_VERSION = "0.13 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -159,6 +159,8 @@ try:
 except Exception:
     pass
 
+import ia_ingrandimento as ia
+
 
 def is_installed():
     """Vero se il programma è stato installato con il Setup (accanto all'exe c'è il disinstallatore)."""
@@ -217,7 +219,11 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.12.1 beta - 17 dicembre 2026
+CHANGELOG = """## 0.13 beta - 17 dicembre 2026
+- Nuova opzione facoltativa "Ingrandisci con l'IA", nella sezione delle dimensioni: ingrandisce immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, sul tuo computer e senza inviare nulla a internet. Livello "Veloce" (incluso nel programma) o "Qualità" (più lento, si scarica una volta sola). Con "Ridimensiona a" agisce solo sulle immagini che diventano più grandi; con "Mantieni le dimensioni originali" ingrandisce di 2 o 4 volte.
+- I modelli sono quelli di Real-ESRGAN (licenza BSD 3-Clause), citati nel file modelli\\LICENZA_MODELLI.txt.
+
+## 0.12.1 beta - 17 dicembre 2026
 - Un solo elenco al posto delle due schede: puoi aggiungere singole immagini, intere cartelle o tutte e due insieme, anche trascinandole. Le cartelle compaiono come righe evidenziate con il numero di immagini; le opzioni "Includi le sottocartelle" e "Mantieni la struttura" valgono per le cartelle dell'elenco.
 
 ## 0.12 beta - 13 dicembre 2026
@@ -723,6 +729,15 @@ Le modalità di ridimensionamento sono tre:
 Nella modalità "Adatta" puoi mettere 0 in uno dei due campi: quel lato viene calcolato in automatico. Esempio: larghezza 800 e altezza 0 porta tutte le immagini a 800 pixel di larghezza.
 L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
 
+## Ingrandisci con l'IA (facoltativo)
+Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Ingrandisci con l'IA". Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
+- Se hai scelto "Ridimensiona a", l'IA lavora solo sulle immagini che diventano più grandi dell'originale; le altre si ridimensionano come sempre. Con l'IA attiva la casella "Non ingrandire le immagini piccole" non conta.
+- Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore.
+- Livello "Veloce": modello piccolo già incluso nel programma. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine); si scarica la prima volta che lo scegli e resta nel computer.
+- Il programma usa la scheda video se può, altrimenti il processore. Con molte immagini grandi l'elaborazione può durare a lungo: l'avanzamento è indicato in basso.
+- Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
+Attenzione: l'IA inventa dettagli plausibili. Su foto e screenshot di solito va bene, ma sul testo piccolo può alterare le lettere e le cifre: controlla il risultato nell'anteprima prima di usarlo in documenti ufficiali.
+
 # 3. Peso dei file
 Qui decidi se le nuove immagini devono rispettare un peso massimo. Le due caselle si possono usare da sole o insieme, e si combinano con qualsiasi scelta della sezione 2.
 
@@ -965,6 +980,9 @@ def _plan_dims(W, H, s):
     """Dimensioni finali (alla scala 1) e riquadro sorgente per un'immagine raddrizzata W × H."""
     if s["resize"]:
         return compute_geometry(W, H, s["tw"], s["th"], s["mode"], s["no_upscale"])
+    if s.get("ai"):  # senza dimensioni indicate, l'IA ingrandisce di 2 o 4 volte
+        f = int(s.get("ai_factor", 2))
+        return W * f, H * f, (0, 0, W, H)
     return W, H, (0, 0, W, H)
 
 
@@ -999,6 +1017,10 @@ def load_base(path, s, scale=1.0):
         w, h, box = _plan_dims(W, H, s)
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
         f = max(tw / (box[2] - box[0]), th / (box[3] - box[1]))  # pixel finali per pixel sorgente
+        # ingrandimento con l'IA: solo alla misura piena e solo quando l'immagine diventa davvero più grande
+        use_ai = bool(s.get("ai")) and scale >= 0.999 and f > 1.0001
+        if use_ai:
+            f = 1.0  # niente decodifica ridotta
         if f <= 0.5 and im.format in ("JPEG", "MPO"):
             im.draft(None, (math.ceil(raw_w * f), math.ceil(raw_h * f)))
         dec_w, dec_h = im.size  # dimensioni effettivamente decodificate (prima della rotazione)
@@ -1016,7 +1038,10 @@ def load_base(path, s, scale=1.0):
     kx, ky = full[0] / im.width, full[1] / im.height
     box = (max(0.0, box[0] / kx), max(0.0, box[1] / ky),
            min(float(im.width), box[2] / kx), min(float(im.height), box[3] / ky))
-    if (tw, th) != im.size or box != (0, 0, im.width, im.height):
+    if use_ai:
+        im = ia.ingrandisci_con_memoria(path, im, (tw, th), box, s.get("ai_level", "veloce"),
+                                        s.get("_ai_cb"), s.get("_ai_cancel"))
+    elif (tw, th) != im.size or box != (0, 0, im.width, im.height):
         im = im.resize((tw, th), LANCZOS, box=box)
     return im, icc, fmt, scale
 
@@ -1109,6 +1134,9 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
     used = set()
     n = len(jobs)
     written = 0
+    stato = ["Elaborazione"]
+    if s.get("ai"):  # l'IA segnala l'avanzamento di ogni immagine
+        s = dict(s, _ai_cb=lambda p: report("status", "%s: ingrandimento con l'IA al %d%%" % (stato[0], p)))
 
     def fail(path, e):
         errors.append("%s: %s" % (os.path.basename(path), friendly_error(e)))
@@ -1117,6 +1145,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
     if not (s["per_file"] or s["total"]):
         report("max", n)
         for i, (path, out_dir) in enumerate(jobs, 1):
+            stato[0] = "Elaborazione %d di %d (%s)" % (i, n, os.path.basename(path))
             report("status", "Elaborazione %d di %d: %s" % (i, n, os.path.basename(path)))
             try:
                 im, icc, src_fmt, _ = load_base(path, s)
@@ -1612,6 +1641,28 @@ class App:
         self.chk_noup = ttk.Checkbutton(gp, text="Non ingrandire le immagini piccole", variable=self.no_upscale)
         self.chk_noup.grid(row=3, column=1, columnspan=5, sticky="w", padx=(10, 0), pady=(0, 8))
         self.px_widgets = [lbl, sp_w, lbl2, sp_h, lbl3, lbl4]
+
+        # ingrandimento con l'intelligenza artificiale (facoltativo)
+        self.ai = tk.BooleanVar(value=False)
+        gai = ttk.Frame(gp)
+        gai.grid(row=4, column=0, columnspan=6, sticky="w", padx=10, pady=(0, 6))
+        ttk.Checkbutton(gai, text="Ingrandisci con l'IA (immagini e screenshot)", variable=self.ai,
+                        command=self.update_state).pack(side="left")
+        self.lbl_ai_f = ttk.Label(gai, text="Ingrandimento:")
+        self.lbl_ai_f.pack(side="left", padx=(16, 0))
+        self.ai_factor = tk.StringVar(value="2×")
+        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["2×", "4×"], state="readonly", width=4)
+        self.cmb_ai_f.pack(side="left", padx=(4, 12))
+        self.lbl_ai_l = ttk.Label(gai, text="Livello:")
+        self.lbl_ai_l.pack(side="left")
+        self.ai_levels = ["Veloce", "Qualità (più lento, da scaricare)"]
+        self.ai_level = tk.StringVar(value=self.ai_levels[0])
+        self.cmb_ai_l = ttk.Combobox(gai, textvariable=self.ai_level, values=self.ai_levels, state="readonly", width=30)
+        self.cmb_ai_l.pack(side="left", padx=4)
+        self.ai_hint = tk.StringVar()
+        self.lbl_ai_hint = ttk.Label(gp, textvariable=self.ai_hint, foreground="#555", wraplength=700, justify="left")
+        self.lbl_ai_hint.grid(row=5, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 8))
+        self.lbl_ai_hint.grid_remove()
 
         # --- peso dei file
         gw = self.make_section(2, "Peso dei file", "peso")
@@ -2251,7 +2302,23 @@ class App:
             w.configure(state="normal" if resize else "disabled")
         self.cmb_mode.configure(state="readonly" if resize else "disabled")
         fit = self.mode.get() == self.modes[0]
-        self.chk_noup.configure(state="normal" if resize and fit else "disabled")
+        ai = self.ai.get()
+        self.chk_noup.configure(state="normal" if resize and fit and not ai else "disabled")
+        self.cmb_ai_f.configure(state="readonly" if ai and not resize else "disabled")
+        self.lbl_ai_f.configure(state="normal" if ai and not resize else "disabled")
+        self.cmb_ai_l.configure(state="readonly" if ai else "disabled")
+        self.lbl_ai_l.configure(state="normal" if ai else "disabled")
+        if not ai:
+            self.ai_hint.set("")
+            self.lbl_ai_hint.grid_remove()
+        elif resize:
+            self.lbl_ai_hint.grid()
+            self.ai_hint.set("Vengono ingrandite con l'IA solo le immagini che diventano più grandi dell'originale; "
+                             "le altre si ridimensionano come sempre.")
+        else:
+            self.lbl_ai_hint.grid()
+            self.ai_hint.set("Ogni immagine viene ingrandita di 2 o 4 volte con l'IA. Per ottenere una misura precisa "
+                             "scegli \"Ridimensiona a\".")
 
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
@@ -2329,14 +2396,80 @@ class App:
                 return None
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
         return {
-            "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode, "no_upscale": self.no_upscale.get(),
+            "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode,
+            "no_upscale": self.no_upscale.get() and not self.ai.get(),
             "per_file": self.per_file.get(), "max_kb": max_kb,
             "total": self.total.get(), "total_bytes": int(total_mb * 1024 * 1024),
             "allow_shrink": self.allow_shrink.get(),
             "out_fmt": ORIGINAL if self.fmt_pixel == ORIGINAL else label_to_fmt[self.fmt_pixel],
             "weight_fmt": label_to_fmt[self.fmt_weight],
             "quality": quality, "suffix": self.suffix.get(),
+            "ai": self.ai.get(), "ai_level": "qualita" if self.ai_level.get() == self.ai_levels[1] else "veloce",
+            "ai_factor": 4 if self.ai_factor.get().startswith("4") else 2,
         }
+
+    # --- ingrandimento con l'IA
+    def ai_ready(self, settings):
+        """Prepara l'ingrandimento con l'IA: controlla il componente e, se serve, scarica il modello.
+        Restituisce False se non si può proseguire (e in quel caso l'utente è già stato avvisato)."""
+        if not settings.get("ai"):
+            return True
+        try:
+            import onnxruntime  # noqa: F401
+        except Exception:
+            messagebox.showwarning(APP_NAME, "L'ingrandimento con l'IA non è disponibile in questa versione del programma "
+                                             "(manca il componente di calcolo).\n\nTogli la spunta da \"Ingrandisci con l'IA\" "
+                                             "per continuare.")
+            return False
+        lvl = settings["ai_level"]
+        if ia.disponibile(lvl):
+            return True
+        text = ("Per ingrandire con l'IA (livello %s) serve scaricare il modello: %s.\n\nSi scarica una volta sola e resta "
+                "nel computer. Vuoi scaricarlo ora?" % (ia.MODELLI[lvl]["nome"], fmt_size(ia.da_scaricare(lvl))))
+        if not messagebox.askyesno(APP_NAME, text):
+            return False
+        return self.download_model(lvl)
+
+    def download_model(self, lvl):
+        win = tk.Toplevel(self.root)
+        win.title("Scaricamento del modello")
+        win.resizable(False, False)
+        win.transient(self.root)
+        win.protocol("WM_DELETE_WINDOW", lambda: None)
+        ttk.Label(win, text="Scaricamento del modello di ingrandimento (%s)..." % ia.MODELLI[lvl]["nome"]).pack(
+            padx=20, pady=(16, 6))
+        bar = ttk.Progressbar(win, length=360, maximum=100)
+        bar.pack(padx=20, pady=6)
+        info = tk.StringVar()
+        ttk.Label(win, textvariable=info).pack(padx=20, pady=(0, 16))
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_reqwidth()) // 2
+        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_reqheight()) // 2
+        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        win.grab_set()
+        state = {"done": None, "err": None, "got": 0, "tot": 1}
+
+        def run():
+            try:
+                ia.scarica(lvl, lambda a, b: state.update(got=a, tot=b))
+                state["done"] = True
+            except Exception as e:
+                state["err"] = str(e)
+                state["done"] = False
+
+        threading.Thread(target=run, daemon=True).start()
+        while state["done"] is None:
+            bar["value"] = 100.0 * state["got"] / max(1, state["tot"])
+            info.set("%s di %s" % (fmt_size(state["got"]), fmt_size(state["tot"])))
+            win.update()
+            time.sleep(0.05)
+        win.grab_release()
+        win.destroy()
+        if not state["done"]:
+            messagebox.showwarning(APP_NAME, "Non è stato possibile scaricare il modello: %s\n\nControlla la connessione a "
+                                             "internet e riprova, oppure togli la spunta da \"Ingrandisci con l'IA\"." % state["err"])
+            return False
+        return True
 
     def start(self):
         if self.running:
@@ -2346,6 +2479,8 @@ class App:
             return
         jobs = self.build_jobs()
         if not jobs:
+            return
+        if not self.ai_ready(settings):
             return
         self.running = True
         self.btn_start.configure(state="disabled")
@@ -2361,6 +2496,8 @@ class App:
             return
         jobs = self.build_jobs()
         if not jobs:
+            return
+        if not self.ai_ready(settings):
             return
         if self.preview is not None:
             self.preview.close()
@@ -2378,6 +2515,8 @@ class App:
             result = process_all(jobs, settings, lambda k, v: self.queue.put((k, v)))
         except Exception as e:
             result = (0, ["Nessuna immagine salvata. %s" % e], "", None)
+        finally:
+            ia.svuota_memoria()  # le immagini ingrandite tenute da parte non servono più
         self.queue.put(("done", result))
 
 
@@ -3714,6 +3853,16 @@ def run_selftest(log_path):
         check("icona del programma presente", os.path.exists(resource_path("RidimensionaImmagini.ico"))
               and os.path.exists(resource_path("icona.png")))
         check("rilevamento installazione (non installato qui)", is_installed() in (False, True))
+        try:
+            import onnxruntime  # noqa: F401
+            im_t = Image.new("RGB", (40, 30), (120, 160, 200))
+            out_t = ia.ingrandisci(im_t, (100, 75), (0, 0, 40, 30), "veloce")
+            check("ingrandimento con l'IA (modello Veloce, %s)" % ia.provider()[0].replace("ExecutionProvider", ""),
+                  out_t.size == (100, 75) and ia.disponibile("veloce"))
+        except ImportError:
+            check("ingrandimento con l'IA: componente onnxruntime assente", False)
+        except Exception as e:
+            check("ingrandimento con l'IA: %s" % e, False)
         try:
             tmp = tempfile.mkdtemp()
             os.makedirs(os.path.join(tmp, "A", "B"))
