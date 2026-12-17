@@ -15,7 +15,7 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 
 ## Cosa fa
 
-- **Ridimensiona per immagine o per cartella** (anche con le sottocartelle), mantenendo la struttura delle cartelle.
+- **Un solo elenco per immagini e cartelle** (anche mescolate e trascinate), con le sottocartelle e la struttura delle cartelle mantenuta.
 - **Dimensioni in pixel**: adatta, riempi e ritaglia, deforma; oppure mantiene le dimensioni originali.
 - **Peso dei file**: peso massimo per ogni immagine e/o peso massimo totale di tutte le immagini, con scelta
   automatica della qualità.

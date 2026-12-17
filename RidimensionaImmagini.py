@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.12 beta"
+APP_VERSION = "0.12.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -217,7 +217,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.12 beta - 13 dicembre 2026
+CHANGELOG = """## 0.12.1 beta - 17 dicembre 2026
+- Un solo elenco al posto delle due schede: puoi aggiungere singole immagini, intere cartelle o tutte e due insieme, anche trascinandole. Le cartelle compaiono come righe evidenziate con il numero di immagini; le opzioni "Includi le sottocartelle" e "Mantieni la struttura" valgono per le cartelle dell'elenco.
+
+## 0.12 beta - 13 dicembre 2026
 - Nuova schermata di avvio: appena apri il programma compare un riquadro con l'icona, il nome, la versione e la scritta "Caricamento in corso...", che sparisce quando la finestra principale è pronta. Non resta mai sopra ai messaggi di avvio, come quello dell'aggiornamento.
 
 ## 0.11.3 beta - 13 dicembre 2026
@@ -697,25 +700,17 @@ _ALIASES = {"MPO": "JPEG"}  # foto JPEG "multi-immagine" di alcune fotocamere
 HELP_TEXT = """# A cosa serve
 Ridimensiona Immagini crea, a partire da un gruppo di immagini, delle nuove copie con le dimensioni (in pixel) o il peso (in KB o MB) che scegli tu. Gli originali non vengono mai modificati né sovrascritti.
 
-# 1. Scegli la scheda: per immagine o per cartella
-In alto ci sono due schede. Il programma elabora soltanto le immagini della scheda aperta nel momento in cui premi "Ridimensiona".
-
-## Ridimensiona per immagine
-Serve per scegliere una a una le immagini da elaborare, anche se si trovano in cartelle diverse.
+# 1. Scegli le immagini e le cartelle
+In alto c'è un solo elenco: ci puoi mettere singole immagini, intere cartelle o tutte e due insieme. Il programma elabora tutto ciò che c'è nell'elenco nel momento in cui premi "Ridimensiona".
 - "Aggiungi immagini..." apre una finestra in cui selezionarne una o più (tieni premuto Ctrl o Maiusc per selezionarne più di una).
-- Puoi anche trascinare le immagini da Esplora risorse direttamente nell'elenco. Se trascini una cartella, vengono aggiunte le immagini contenute al suo interno (non quelle delle sottocartelle).
+- "Aggiungi cartella..." aggiunge una cartella intera: nell'elenco compare una riga evidenziata con il numero di immagini che contiene.
+- Puoi anche trascinare immagini e cartelle da Esplora risorse direttamente nell'elenco, anche mescolate.
 - "Rimuovi selezionate" toglie dall'elenco le righe selezionate; "Svuota elenco" le toglie tutte. I file sul disco non vengono toccati.
-- Le immagini già presenti nell'elenco non vengono aggiunte una seconda volta.
-- Sotto l'elenco viene indicato quante immagini contiene e il loro peso complessivo attuale.
-Se non indichi una cartella di destinazione, le nuove immagini vengono salvate nella sottocartella "ridimensionate", creata accanto a ciascuna immagine originale.
-
-## Ridimensiona per cartella
-Serve per elaborare in un colpo solo tutte le immagini contenute in una cartella.
-- Scegli la cartella con "Sfoglia..." oppure trascinala nella scheda.
-- "Includi le sottocartelle": elabora anche le immagini contenute nelle cartelle interne, a qualsiasi livello.
+- Le immagini e le cartelle già presenti nell'elenco non vengono aggiunte una seconda volta; se un'immagine si trova anche in una cartella dell'elenco, viene elaborata una volta sola.
+- "Includi le sottocartelle" (vale per le cartelle dell'elenco): elabora anche le immagini contenute nelle cartelle interne, a qualsiasi livello.
 - "Mantieni la struttura delle sottocartelle": nella destinazione vengono ricreate le stesse sottocartelle dell'originale. Se la disattivi, tutte le nuove immagini finiscono nella stessa cartella (i nomi uguali vengono numerati automaticamente).
-- Sotto viene indicato quante immagini sono state trovate e il loro peso complessivo attuale.
-Se non indichi una cartella di destinazione, il programma crea accanto alla cartella scelta una nuova cartella con lo stesso nome seguito da "_ridimensionate" (es. "Vacanze" diventa "Vacanze_ridimensionate").
+- Sotto l'elenco viene indicato quante cartelle e immagini contiene, quante immagini sono in tutto e il loro peso complessivo attuale.
+Se non indichi una cartella di destinazione, per ogni cartella il programma crea accanto a essa una nuova cartella con lo stesso nome seguito da "_ridimensionate" (es. "Vacanze" diventa "Vacanze_ridimensionate"); le immagini singole vengono salvate nella sottocartella "ridimensionate", creata accanto a ciascuna immagine originale.
 
 # 2. Dimensioni in pixel
 Qui decidi se cambiare le dimensioni in pixel (larghezza × altezza) delle immagini.
@@ -759,7 +754,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - Formato: senza limiti di peso puoi mantenere il formato di ciascuna immagine ("Come l'originale") oppure convertirle tutte in un unico formato. Con "Come l'originale", le immagini in un formato che il programma non sa scrivere (per esempio PSD o ICO) vengono salvate in PNG.
 - Con i limiti di peso si può scegliere solo fra i formati compressi: JPEG, WebP, AVIF e HEIC.
 - Qualità: da 1 a 100; stabilisce quanto vengono compressi i file JPEG, WebP, AVIF e HEIC. Tra 80 e 90 si ottiene un buon compromesso fra qualità e peso. La casella compare solo quando serve: con i limiti di peso la qualità viene scelta in automatico, mentre i formati senza perdita (PNG, TIFF, BMP, GIF, JPEG 2000, TGA) non la usano.
-- Cartella: dove salvare le nuove immagini. Se la lasci vuota, vale quanto descritto nelle due schede al punto 1.
+- Cartella: dove salvare le nuove immagini. Se la lasci vuota, vale quanto descritto al punto 1.
 - Suffisso: testo aggiunto al nome delle nuove immagini (es. "vacanze.jpg" diventa "vacanze_ridimensionata.jpg"). Puoi lasciarlo vuoto: anche in quel caso le immagini originali non vengono mai sovrascritte.
 Attenzione: se nella cartella di destinazione esiste già un file con lo stesso nome, viene sostituito.
 
@@ -1460,6 +1455,30 @@ def default_folder_output(folder):
     return folder.rstrip("\\/") + "_ridimensionate"
 
 
+def make_jobs(items, user_out, recursive, keep_tree):
+    """Dall'elenco (file e cartelle) ricava le coppie (immagine, cartella di destinazione), senza doppioni."""
+    jobs, seen = [], set()
+
+    def add(f, dest):
+        key = os.path.normcase(os.path.abspath(f))
+        if key not in seen:
+            seen.add(key)
+            jobs.append((f, dest))
+
+    for it in items:
+        if it["kind"] == "file":
+            f = it["path"]
+            add(f, user_out or os.path.join(os.path.dirname(f), "ridimensionate"))
+            continue
+        folder = os.path.abspath(it["path"])
+        base = os.path.abspath(user_out) if user_out else default_folder_output(folder)
+        keep = recursive and keep_tree
+        for f in scan_folder(folder, recursive, os.path.normcase(base)):
+            rel = os.path.relpath(os.path.dirname(f), folder)
+            add(f, os.path.join(base, rel) if keep and rel != "." else base)
+    return jobs
+
+
 # --------------------------------------------------------------------------- interfaccia
 
 def set_window_icon(root):
@@ -1478,7 +1497,7 @@ class App:
     def __init__(self, root):
         self.root = root
         set_window_icon(root)
-        self.files = []
+        self.items = []  # elenco unico: ogni voce è un file ("file") o una cartella ("folder")
         self.last_out = None
         self.queue = queue.Queue()
         self.running = False
@@ -1493,16 +1512,14 @@ class App:
         root.resizable(False, False)
         pad = {"padx": 10, "pady": 4}
         style = ttk.Style(root)
-        style.configure("Tab.TNotebook.Tab", padding=(16, 6), font=("Segoe UI", 10, "bold"))
         style.configure("Summary.TLabel", font=("Segoe UI", 10, "bold"), foreground="#1a4f8b")
-        self.stats = {0: (0, 0), 1: (0, 0)}  # (numero immagini, peso complessivo) per scheda
-        self.file_sizes = {}
+        self.stats = (0, 0)  # (numero immagini, peso complessivo) di tutto l'elenco
 
         # --- menu
         menubar = tk.Menu(root)
         m_file = tk.Menu(menubar, tearoff=0)
-        m_file.add_command(label="Aggiungi immagini...", command=lambda: (self.nb.select(0), self.add_files()))
-        m_file.add_command(label="Scegli una cartella...", command=lambda: (self.nb.select(1), self.browse_folder()))
+        m_file.add_command(label="Aggiungi immagini...", command=self.add_files)
+        m_file.add_command(label="Aggiungi una cartella...", command=self.browse_folder)
         m_file.add_separator()
         m_file.add_command(label="Anteprima della qualità...", command=self.open_preview)
         m_file.add_separator()
@@ -1521,17 +1538,12 @@ class App:
         root.config(menu=menubar)
         root.bind("<F1>", lambda e: self.show_help())
 
-        # --- schede
-        self.nb = ttk.Notebook(root, style="Tab.TNotebook")
-        self.nb.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
-        self.nb.bind("<<NotebookTabChanged>>", lambda e: self.on_tab_changed())
-
-        # scheda 1: per immagine
-        t1 = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t1, text="Ridimensiona per immagine")
+        # --- elenco unico di immagini e cartelle
+        top = ttk.Frame(root, padding=10)
+        top.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
         hint = "trascinale qui o usa i pulsanti" if HAS_DND else "usa i pulsanti a destra"
-        ttk.Label(t1, text="Immagini da elaborare (%s):" % hint).grid(row=0, column=0, columnspan=2, sticky="w")
-        lf = ttk.Frame(t1)
+        ttk.Label(top, text="Immagini e cartelle da elaborare (%s):" % hint).grid(row=0, column=0, columnspan=2, sticky="w")
+        lf = ttk.Frame(top)
         lf.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
         self.listbox = tk.Listbox(lf, width=72, height=7, selectmode=tk.EXTENDED, activestyle="none")
         sy = ttk.Scrollbar(lf, orient="vertical", command=self.listbox.yview)
@@ -1541,44 +1553,29 @@ class App:
         sy.grid(row=0, column=1, sticky="ns")
         sx.grid(row=1, column=0, sticky="ew")
         self.listbox.bind("<Delete>", lambda e: self.remove_selected())
-        bf = ttk.Frame(t1)
+        bf = ttk.Frame(top)
         bf.grid(row=1, column=1, sticky="n", padx=(10, 0), pady=(4, 0))
         for text, cmd in (("Aggiungi immagini...", self.add_files),
+                          ("Aggiungi cartella...", self.browse_folder),
                           ("Rimuovi selezionate", self.remove_selected),
                           ("Svuota elenco", self.clear)):
             ttk.Button(bf, text=text, width=20, command=cmd).pack(pady=2, fill="x")
-        self.files_info = tk.StringVar(value="Nessuna immagine nell'elenco.")
-        ttk.Label(t1, textvariable=self.files_info, style="Summary.TLabel").grid(row=2, column=0, columnspan=2,
-                                                                                 sticky="w", pady=(6, 0))
-
-        # scheda 2: per cartella
-        t2 = ttk.Frame(self.nb, padding=10)
-        self.nb.add(t2, text="Ridimensiona per cartella")
-        hint2 = " (o trascinala qui)" if HAS_DND else ""
-        ttk.Label(t2, text="Cartella con le immagini da elaborare%s:" % hint2).grid(row=0, column=0, columnspan=2, sticky="w")
-        self.folder = tk.StringVar()
-        self.ent_folder = ttk.Entry(t2, textvariable=self.folder, width=74)
-        self.ent_folder.grid(row=1, column=0, sticky="w", pady=(4, 6))
-        self.ent_folder.bind("<FocusOut>", lambda e: self.update_folder_info())
-        self.ent_folder.bind("<Return>", lambda e: self.update_folder_info())
-        ttk.Button(t2, text="Sfoglia...", width=14, command=self.browse_folder).grid(row=1, column=1, sticky="w", padx=(8, 0))
+        of = ttk.Frame(top)
+        of.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.recursive = tk.BooleanVar(value=True)
-        ttk.Checkbutton(t2, text="Includi le sottocartelle", variable=self.recursive,
-                        command=self.update_folder_info).grid(row=2, column=0, sticky="w", pady=2)
+        self.chk_rec = ttk.Checkbutton(of, text="Includi le sottocartelle", variable=self.recursive,
+                                       command=self.refresh_folders)
+        self.chk_rec.pack(side="left")
         self.keep_tree = tk.BooleanVar(value=True)
-        self.chk_tree = ttk.Checkbutton(t2, text="Mantieni la struttura delle sottocartelle nella destinazione",
+        self.chk_tree = ttk.Checkbutton(of, text="Mantieni la struttura delle sottocartelle nella destinazione",
                                         variable=self.keep_tree)
-        self.chk_tree.grid(row=3, column=0, sticky="w", padx=(20, 0), pady=2)
-        self.folder_info = tk.StringVar(value="Nessuna cartella scelta.")
-        ttk.Label(t2, textvariable=self.folder_info, style="Summary.TLabel").grid(row=4, column=0, columnspan=2,
-                                                                                  sticky="w", pady=(10, 0))
-
+        self.chk_tree.pack(side="left", padx=(20, 0))
+        self.files_info = tk.StringVar(value="Nessuna immagine o cartella nell'elenco.")
+        ttk.Label(top, textvariable=self.files_info, style="Summary.TLabel").grid(row=3, column=0, columnspan=2,
+                                                                                  sticky="w", pady=(6, 0))
         if HAS_DND:
             self.listbox.drop_target_register(DND_FILES)
             self.listbox.dnd_bind("<<Drop>>", lambda e: self.add_paths(root.tk.splitlist(e.data)))
-            for w in (t2, self.ent_folder):
-                w.drop_target_register(DND_FILES)
-                w.dnd_bind("<<Drop>>", self.on_folder_drop)
 
         # --- dimensioni in pixel
         gp = self.make_section(1, "Dimensioni in pixel", "pixel")
@@ -1676,7 +1673,8 @@ class App:
         ttk.Entry(of, textvariable=self.out_dir, width=62).pack(side="left")
         ttk.Button(of, text="Sfoglia...", command=self.browse_out).pack(side="left", padx=10)
         self.out_hint = tk.StringVar()
-        ttk.Label(go, textvariable=self.out_hint, foreground="#555").grid(row=2, column=1, columnspan=5, sticky="w")
+        ttk.Label(go, textvariable=self.out_hint, foreground="#555", wraplength=700, justify="left").grid(
+            row=2, column=1, columnspan=5, sticky="w")
 
         self.suffix = tk.StringVar(value="_ridimensionata")
         ttk.Label(go, text="Suffisso:").grid(row=3, column=0, sticky="w", **pad)
@@ -1700,7 +1698,9 @@ class App:
         self.btn_open.pack(side="left")
 
         self.update_state()
-        self.on_tab_changed()
+        self.out_hint.set("Se vuota: per ogni cartella se ne crea una nuova accanto, con lo stesso nome seguito da "
+                          "'_ridimensionate'; le immagini singole vanno nella sottocartella 'ridimensionate' accanto agli originali.")
+        self.update_info()
         if SKIP_STARTUP_CHECK:
             pass
         elif self.cfg.get("updated_from"):
@@ -2095,60 +2095,105 @@ class App:
         win.focus_set()
         tick()
 
-    # --- schede
-    def tab_index(self):
-        return self.nb.index(self.nb.select())
-
-    def by_folder(self):
-        return self.tab_index() == 1
-
+    # --- elenco unico
     def update_summary_hint(self):
         """Ricorda il peso attuale accanto al campo del peso totale."""
-        n, size = self.stats[1 if self.by_folder() else 0]
+        n, size = self.stats
         if n:
             self.mb_hint.set("MB  (somma di tutte le nuove immagini; oggi pesano %s)" % fmt_size(size))
         else:
             self.mb_hint.set("MB  (somma di tutte le nuove immagini)")
 
-    def on_tab_changed(self):
-        self.update_summary_hint()
-        if self.by_folder():
-            self.out_hint.set("Se vuota, viene creata la cartella '<nome cartella>_ridimensionate' "
-                              "accanto alla cartella scelta.")
-        else:
-            self.out_hint.set("Se vuota, le immagini vanno nella sottocartella 'ridimensionate' "
-                              "accanto alle immagini originali.")
+    def folder_exclude(self, folder):
+        dest = self.out_dir.get().strip() or default_folder_output(folder)
+        return os.path.normcase(os.path.abspath(dest))
 
-    # --- scheda "per immagine"
-    def update_files_info(self):
-        n = len(self.files)
-        size = sum(self.file_sizes.get(f, 0) for f in self.files)
-        self.stats[0] = (n, size)
-        if n == 0:
-            self.files_info.set("Nessuna immagine nell'elenco.")
+    def scan_item(self, it):
+        """Aggiorna numero e peso delle immagini di una voce dell'elenco."""
+        if it["kind"] == "file":
+            try:
+                size = os.path.getsize(it["path"])
+            except OSError:
+                size = 0
+            it["n"], it["size"] = 1, size
+            return
+        if not os.path.isdir(it["path"]):
+            it["n"], it["size"], it["missing"] = 0, 0, True
+            return
+        it["missing"] = False
+        files = scan_folder(it["path"], self.recursive.get(), self.folder_exclude(it["path"]))
+        size = 0
+        for f in files:
+            try:
+                size += os.path.getsize(f)
+            except OSError:
+                pass
+        it["n"], it["size"] = len(files), size
+
+    def refresh_folders(self):
+        """Ricalcola le cartelle (per esempio dopo aver cambiato 'Includi le sottocartelle')."""
+        for it in self.items:
+            if it["kind"] == "folder":
+                self.scan_item(it)
+        self.update_info()
+
+    def item_text(self, it):
+        if it["kind"] == "file":
+            return it["path"]
+        if it.get("missing"):
+            return "Cartella:  %s   —  non trovata" % it["path"]
+        n = it["n"]
+        return "Cartella:  %s   —  %s" % (it["path"], "nessuna immagine" if n == 0 else
+                                          "1 immagine" if n == 1 else "%d immagini" % n)
+
+    def update_info(self):
+        """Ridisegna l'elenco e aggiorna il riepilogo e le opzioni delle cartelle."""
+        sel = set(self.listbox.curselection())
+        self.listbox.delete(0, "end")
+        for i, it in enumerate(self.items):
+            self.listbox.insert("end", self.item_text(it))
+            if it["kind"] == "folder":
+                self.listbox.itemconfig(i, background="#e4eefb", foreground="#8a1c1c" if it.get("missing") else "#12365f")
+            if i in sel:
+                self.listbox.selection_set(i)
+        nf = sum(1 for it in self.items if it["kind"] == "folder")
+        ni = len(self.items) - nf
+        n = sum(it["n"] for it in self.items)
+        size = sum(it["size"] for it in self.items)
+        self.stats = (n, size)
+        self.chk_rec.configure(state="normal" if nf else "disabled")
+        self.chk_tree.configure(state="normal" if nf and self.recursive.get() else "disabled")
+        if not self.items:
+            self.files_info.set("Nessuna immagine o cartella nell'elenco.")
         else:
-            self.files_info.set("%s nell'elenco  ·  peso complessivo attuale: %s" % (
-                "1 immagine" if n == 1 else "%d immagini" % n, fmt_size(size)))
+            parts = []
+            if nf:
+                parts.append("1 cartella" if nf == 1 else "%d cartelle" % nf)
+            if ni:
+                parts.append("1 immagine" if ni == 1 else "%d immagini" % ni)
+            self.files_info.set("%s nell'elenco  ·  %s in tutto  ·  peso complessivo attuale: %s" % (
+                " e ".join(parts), "1 immagine" if n == 1 else "%d immagini" % n, fmt_size(size)))
         self.update_summary_hint()
 
     def add_paths(self, paths):
+        """Aggiunge all'elenco immagini e cartelle (anche mescolate, ad esempio trascinate da Esplora risorse)."""
+        known = {(it["kind"], os.path.normcase(it["path"])) for it in self.items}
         for p in paths:
+            p = os.path.normpath(p)
             if os.path.isdir(p):
-                found = scan_folder(p, recursive=False)
+                kind = "folder"
             elif is_image(p):
-                found = [p]
+                kind = "file"
             else:
-                found = []
-            for f in found:
-                f = os.path.normpath(f)
-                if f not in self.files:
-                    self.files.append(f)
-                    self.listbox.insert("end", f)
-                    try:
-                        self.file_sizes[f] = os.path.getsize(f)
-                    except OSError:
-                        self.file_sizes[f] = 0
-        self.update_files_info()
+                continue
+            key = (kind, os.path.normcase(p))
+            if key in known:
+                continue
+            known.add(key)
+            it = {"kind": kind, "path": p, "n": 0, "size": 0}
+            self.scan_item(it)
+            self.items.append(it)
+        self.update_info()
 
     def add_files(self):
         patterns = " ".join("*" + e for e in IMAGE_EXT)
@@ -2163,64 +2208,19 @@ class App:
         names = filedialog.askopenfilenames(title="Scegli le immagini", filetypes=types)
         self.add_paths(names)
 
-    def remove_selected(self):
-        for i in reversed(self.listbox.curselection()):
-            self.listbox.delete(i)
-            del self.files[i]
-        self.update_files_info()
-
-    def clear(self):
-        self.listbox.delete(0, "end")
-        self.files.clear()
-        self.update_files_info()
-
-    # --- scheda "per cartella"
     def browse_folder(self):
         d = filedialog.askdirectory(title="Scegli la cartella con le immagini")
         if d:
-            self.folder.set(os.path.normpath(d))
-            self.update_folder_info()
+            self.add_paths([d])
 
-    def on_folder_drop(self, event):
-        for p in self.root.tk.splitlist(event.data):
-            if os.path.isdir(p):
-                self.folder.set(os.path.normpath(p))
-                self.update_folder_info()
-                return
-        messagebox.showinfo(APP_NAME, "In questa scheda trascina una cartella.\n"
-                                      "Per singole immagini usa la scheda \"Ridimensiona per immagine\".")
+    def remove_selected(self):
+        for i in reversed(self.listbox.curselection()):
+            del self.items[i]
+        self.update_info()
 
-    def update_folder_info(self):
-        self.chk_tree.configure(state="normal" if self.recursive.get() else "disabled")
-        folder = self.folder.get().strip()
-        self.stats[1] = (0, 0)
-        self.update_summary_hint()
-        if not folder:
-            self.folder_info.set("Nessuna cartella scelta.")
-            return
-        if not os.path.isdir(folder):
-            self.folder_info.set("La cartella indicata non esiste.")
-            return
-        files = scan_folder(folder, self.recursive.get(), self.folder_exclude(folder))
-        size = 0
-        for f in files:
-            try:
-                size += os.path.getsize(f)
-            except OSError:
-                pass
-        n = len(files)
-        self.stats[1] = (n, size)
-        self.update_summary_hint()
-        if n == 0:
-            self.folder_info.set("Nessuna immagine trovata.")
-        else:
-            where = " (sottocartelle comprese)" if self.recursive.get() else ""
-            self.folder_info.set("%s%s  ·  peso complessivo attuale: %s" % (
-                "Trovata 1 immagine" if n == 1 else "Trovate %d immagini" % n, where, fmt_size(size)))
-
-    def folder_exclude(self, folder):
-        dest = self.out_dir.get().strip() or default_folder_output(folder)
-        return os.path.normcase(os.path.abspath(dest))
+    def clear(self):
+        self.items.clear()
+        self.update_info()
 
     # --- impostazioni
     def browse_out(self):
@@ -2290,28 +2290,17 @@ class App:
     # --- elaborazione
     def build_jobs(self):
         """Restituisce l'elenco (immagine, cartella di destinazione) oppure None se manca qualcosa."""
-        user_out = self.out_dir.get().strip()
-        if not self.by_folder():
-            if not self.files:
-                messagebox.showinfo(APP_NAME, "Aggiungi almeno un'immagine all'elenco.")
-                return None
-            return [(f, user_out or os.path.join(os.path.dirname(f), "ridimensionate")) for f in self.files]
-
-        folder = self.folder.get().strip()
-        if not folder or not os.path.isdir(folder):
-            messagebox.showinfo(APP_NAME, "Scegli una cartella esistente.")
+        if not self.items:
+            messagebox.showinfo(APP_NAME, "Aggiungi almeno un'immagine o una cartella all'elenco.")
             return None
-        folder = os.path.abspath(folder)
-        base = os.path.abspath(user_out) if user_out else default_folder_output(folder)
-        files = scan_folder(folder, self.recursive.get(), os.path.normcase(base))
-        if not files:
-            messagebox.showinfo(APP_NAME, "Nella cartella scelta non ci sono immagini da elaborare.")
+        missing = [it["path"] for it in self.items if it["kind"] == "folder" and not os.path.isdir(it["path"])]
+        if missing:
+            messagebox.showinfo(APP_NAME, "Questa cartella non esiste più:\n%s\n\nRimuovila dall'elenco." % missing[0])
             return None
-        keep = self.recursive.get() and self.keep_tree.get()
-        jobs = []
-        for f in files:
-            rel = os.path.relpath(os.path.dirname(f), folder)
-            jobs.append((f, os.path.join(base, rel) if keep and rel != "." else base))
+        jobs = make_jobs(self.items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get())
+        if not jobs:
+            messagebox.showinfo(APP_NAME, "Nell'elenco non ci sono immagini da elaborare.")
+            return None
         return jobs
 
     def collect_settings(self, silent=False):
@@ -2366,7 +2355,7 @@ class App:
         self.root.after(100, self.poll)
 
     def open_preview(self):
-        """Apre l'anteprima della qualità per le immagini della scheda aperta."""
+        """Apre l'anteprima della qualità per le immagini dell'elenco."""
         settings = self.collect_settings()
         if settings is None:
             return
@@ -2438,8 +2427,7 @@ class App:
                 "Per un risultato migliore puoi aumentare il limite di peso, ridurre i pixel "
                 "(\"Ridimensiona a\") oppure attivare \"consenti di ridurre i pixel\"."
             ) % (min_quality, LOW_QUALITY_WARNING))
-        if self.by_folder():
-            self.update_folder_info()
+        self.refresh_folders()
 
 
 class Bird:
@@ -3726,6 +3714,24 @@ def run_selftest(log_path):
         check("icona del programma presente", os.path.exists(resource_path("RidimensionaImmagini.ico"))
               and os.path.exists(resource_path("icona.png")))
         check("rilevamento installazione (non installato qui)", is_installed() in (False, True))
+        try:
+            tmp = tempfile.mkdtemp()
+            os.makedirs(os.path.join(tmp, "A", "B"))
+            for rel in ("A/1.jpg", "A/B/2.png", "solo.jpg"):
+                Image.new("RGB", (4, 4)).save(os.path.join(tmp, rel))
+            items = [{"kind": "folder", "path": os.path.join(tmp, "A")}, {"kind": "file", "path": os.path.join(tmp, "A", "1.jpg")},
+                     {"kind": "file", "path": os.path.join(tmp, "solo.jpg")}]
+            j1 = make_jobs(items, "", True, True)
+            j2 = make_jobs(items[:1], "", False, True)
+            j3 = make_jobs(items[:1], os.path.join(tmp, "out"), True, False)
+            check("elenco unico: file e cartella insieme, senza doppioni (%d)" % len(j1), len(j1) == 3)
+            check("elenco unico: struttura delle sottocartelle mantenuta",
+                  any(d.endswith(os.path.join("A_ridimensionate", "B")) for _, d in j1))
+            check("elenco unico: senza sottocartelle (%d)" % len(j2), len(j2) == 1)
+            check("elenco unico: struttura non mantenuta", all(d == os.path.join(tmp, "out") for _, d in j3))
+            shutil.rmtree(tmp, ignore_errors=True)
+        except Exception as e:
+            check("elenco unico: %s" % e, False)
         try:
             sp = make_splash_image(1.0)
             check("schermata di avvio disegnata (%dx%d)" % sp.size, sp.size == (580, 262))
