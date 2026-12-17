@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.16 beta"
+APP_VERSION = "0.17 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -219,7 +219,10 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.16 beta - 17 dicembre 2026
+CHANGELOG = """## 0.17 beta - 17 dicembre 2026
+- Il modello "Qualità" dell'IA è ora incluso nel programma: non si scarica più nulla durante l'uso e l'IA funziona anche senza internet. Il programma è più grande di circa 33 MB.
+
+## 0.16 beta - 17 dicembre 2026
 - Il programma non si blocca più con le cartelle grandi: la ricerca delle immagini avviene in secondo piano (compare "scansione in corso…") sia quando aggiungi una cartella sia quando avvii l'elaborazione o apri l'anteprima.
 - Nuovo pulsante rosso "Ferma": interrompe subito l'elaborazione, anche a metà di un'immagine con l'IA. Le immagini già salvate restano e nessuna viene lasciata a metà.
 - Mentre il programma lavora l'elenco è bloccato; chiudendo la finestra durante il lavoro il programma chiede se fermarlo.
@@ -748,7 +751,7 @@ L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia
 Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Usa l'IA" nella sezione viola. Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
 - Se hai scelto "Ridimensiona a", l'IA lavora solo sulle immagini che diventano più grandi dell'originale; le altre si ridimensionano come sempre. Con l'IA attiva la casella "Non ingrandire le immagini piccole" non conta.
 - Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore. Con "1× (solo qualità)" l'immagine resta della stessa misura e l'IA ne toglie sgranatura e artefatti migliorandone la nitidezza (tempi simili al 4×; su foto già nitide il miglioramento è poco visibile e può dare un aspetto un po' "liscio").
-- Livello "Veloce": modello piccolo già incluso nel programma. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine); si scarica la prima volta che lo scegli e resta nel computer.
+- Livello "Veloce": modello piccolo. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine). Entrambi i modelli sono inclusi nel programma: non si scarica nulla.
 - Il programma usa la scheda video se può, altrimenti il processore. Con molte immagini grandi l'elaborazione può durare a lungo: l'avanzamento è indicato in basso.
 - "Intensità dell'IA": 100% è l'effetto pieno; abbassandola si mescola il risultato dell'IA con il ridimensionamento normale (0% = come senza IA). Utile per ridurre l'aspetto troppo "liscio" o le alterazioni del testo piccolo. Il cursore c'è anche nell'anteprima e il risultato si aggiorna subito.
 - Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
@@ -1710,7 +1713,7 @@ class App:
         self.cmb_ai_f.bind("<<ComboboxSelected>>", lambda e: self.update_state())
         self.lbl_ai_l = tk.Label(gai, text="Livello:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
         self.lbl_ai_l.pack(side="left")
-        self.ai_levels = ["Veloce", "Qualità (più lento, da scaricare)"]
+        self.ai_levels = ["Veloce", "Qualità (più lento)"]
         self.ai_level = tk.StringVar(value=self.ai_levels[0])
         self.cmb_ai_l = ttk.Combobox(gai, textvariable=self.ai_level, values=self.ai_levels, state="readonly", width=30)
         self.cmb_ai_l.pack(side="left", padx=4)
@@ -2623,7 +2626,7 @@ class App:
 
     # --- ingrandimento con l'IA
     def ai_ready(self, settings):
-        """Prepara l'ingrandimento con l'IA: controlla il componente e, se serve, scarica il modello.
+        """Prepara l'ingrandimento con l'IA: controlla che il componente e il modello siano presenti.
         Restituisce False se non si può proseguire (e in quel caso l'utente è già stato avvisato)."""
         if not settings.get("ai"):
             return True
@@ -2637,52 +2640,10 @@ class App:
         lvl = settings["ai_level"]
         if ia.disponibile(lvl):
             return True
-        text = ("Per ingrandire con l'IA (livello %s) serve scaricare il modello: %s.\n\nSi scarica una volta sola e resta "
-                "nel computer. Vuoi scaricarlo ora?" % (ia.MODELLI[lvl]["nome"], fmt_size(ia.da_scaricare(lvl))))
-        if not messagebox.askyesno(APP_NAME, text):
-            return False
-        return self.download_model(lvl)
-
-    def download_model(self, lvl):
-        win = tk.Toplevel(self.root)
-        win.title("Scaricamento del modello")
-        win.resizable(False, False)
-        win.transient(self.root)
-        win.protocol("WM_DELETE_WINDOW", lambda: None)
-        ttk.Label(win, text="Scaricamento del modello di ingrandimento (%s)..." % ia.MODELLI[lvl]["nome"]).pack(
-            padx=20, pady=(16, 6))
-        bar = ttk.Progressbar(win, length=360, maximum=100)
-        bar.pack(padx=20, pady=6)
-        info = tk.StringVar()
-        ttk.Label(win, textvariable=info).pack(padx=20, pady=(0, 16))
-        win.update_idletasks()
-        x = self.root.winfo_rootx() + (self.root.winfo_width() - win.winfo_reqwidth()) // 2
-        y = self.root.winfo_rooty() + (self.root.winfo_height() - win.winfo_reqheight()) // 2
-        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
-        win.grab_set()
-        state = {"done": None, "err": None, "got": 0, "tot": 1}
-
-        def run():
-            try:
-                ia.scarica(lvl, lambda a, b: state.update(got=a, tot=b))
-                state["done"] = True
-            except Exception as e:
-                state["err"] = str(e)
-                state["done"] = False
-
-        threading.Thread(target=run, daemon=True).start()
-        while state["done"] is None:
-            bar["value"] = 100.0 * state["got"] / max(1, state["tot"])
-            info.set("%s di %s" % (fmt_size(state["got"]), fmt_size(state["tot"])))
-            win.update()
-            time.sleep(0.05)
-        win.grab_release()
-        win.destroy()
-        if not state["done"]:
-            messagebox.showwarning(APP_NAME, "Non è stato possibile scaricare il modello: %s\n\nControlla la connessione a "
-                                             "internet e riprova, oppure togli la spunta da \"Ingrandisci con l'IA\"." % state["err"])
-            return False
-        return True
+        messagebox.showwarning(APP_NAME, "Il modello dell'IA (livello %s) non è stato trovato: il programma non è "
+                                         "completo.\n\nReinstallalo con l'ultimo Setup oppure togli la spunta da "
+                                         "\"Usa l'IA\"." % ia.MODELLI[lvl]["nome"])
+        return False
 
     def start(self):
         if self.running or self.busy:
@@ -4137,6 +4098,8 @@ def run_selftest(log_path):
             out_t = ia.ingrandisci(im_t, (100, 75), (0, 0, 40, 30), "veloce")
             check("ingrandimento con l'IA (modello Veloce, %s)" % ia.provider()[0].replace("ExecutionProvider", ""),
                   out_t.size == (100, 75) and ia.disponibile("veloce"))
+            out_q = ia.ingrandisci(im_t, (80, 60), (0, 0, 40, 30), "qualita")
+            check("ingrandimento con l'IA (modello Qualità incluso)", out_q.size == (80, 60) and ia.disponibile("qualita"))
             out_1 = ia.ingrandisci(im_t, (40, 30), (0, 0, 40, 30), "veloce")
             check("miglioramento con l'IA senza cambiare i pixel (1×)", out_1.size == (40, 30))
             fp = os.path.join(tempfile.mkdtemp(), "t.png")

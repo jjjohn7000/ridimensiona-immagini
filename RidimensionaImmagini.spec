@@ -9,7 +9,8 @@ from PyInstaller.utils.hooks import collect_all
 ONEFILE = os.environ.get("RI_ONEFILE") == "1"
 
 datas = [("RidimensionaImmagini.ico", "."), ("icona.png", "."),
-         ("modelli/realesr-general-x4v3.onnx", "modelli"), ("modelli/LICENZA_MODELLI.txt", "modelli")]
+         ("modelli/realesr-general-x4v3.onnx", "modelli"), ("modelli/RealESRGAN_x4plus.onnx", "modelli"),
+         ("modelli/LICENZA_MODELLI.txt", "modelli")]
 binaries, hiddenimports = [], ["PIL.ImageTk", "PIL._imagingtk", "PIL._tkinter_finder"]
 # onnxruntime e numpy servono all'ingrandimento con l'IA (se onnxruntime non è installato il programma si crea lo stesso, senza IA)
 for pkg in ("tkinterdnd2", "pillow_heif", "onnxruntime", "numpy"):

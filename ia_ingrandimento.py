@@ -3,18 +3,16 @@
 
 Modulo indipendente dal resto del programma, pensato per essere riusato anche da altri programmi.
 Funziona in locale con ONNX Runtime (scheda video con DirectML se c'è, altrimenti il processore).
-Livelli: "veloce" (modello piccolo, incluso nel programma) e "qualita" (modello più grande, che si scarica
-una volta sola nella cartella dei modelli dell'utente).
+Livelli: "veloce" (modello piccolo) e "qualita" (modello più grande), entrambi inclusi nel programma
+(cartella "modelli"): non si scarica nulla.
 """
 import hashlib
 import os
 import sys
 import tempfile
-import urllib.request
 
 from PIL import Image
 
-BASE_URL = "https://raw.githubusercontent.com/jjjohn7000/ridimensiona-immagini/main/modelli/"
 MODELLI = {
     "veloce": {"file": "realesr-general-x4v3.onnx", "sha256": "51b23d31b6b0be7919f7c9dfa7db89d2dfc06c3f4df5f08911f8b040f964c44d",
                "size": 4859562, "tile": 192, "nome": "Veloce"},
@@ -35,7 +33,7 @@ class IAError(Exception):
 
 
 def dir_modelli():
-    """Cartella dei modelli scaricati (uguale per tutti i programmi che usano questo modulo)."""
+    """Cartella in cui cercare modelli già presenti nel computer (le versioni 0.13-0.16 scaricavano qui il livello Qualità)."""
     if sys.platform == "win32":
         base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
     else:
@@ -77,45 +75,6 @@ def percorso_modello(livello):
 
 def disponibile(livello):
     return percorso_modello(livello) is not None
-
-
-def da_scaricare(livello):
-    """Dimensione in byte da scaricare (0 se il modello è già disponibile)."""
-    return 0 if disponibile(livello) else MODELLI[livello]["size"]
-
-
-def scarica(livello, progresso=None):
-    """Scarica il modello (una volta sola) e ne controlla l'integrità. progresso(byte_scaricati, byte_totali)."""
-    m = MODELLI[livello]
-    cartella = dir_modelli()
-    os.makedirs(cartella, exist_ok=True)
-    dest = os.path.join(cartella, m["file"])
-    tmp = dest + ".parte"
-    errore = None
-    for url in (BASE_URL + m["file"], "https://github.com/jjjohn7000/ridimensiona-immagini/raw/main/modelli/" + m["file"]):
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "RidimensionaImmagini"})
-            with urllib.request.urlopen(req, timeout=30) as r, open(tmp, "wb") as f:
-                fatto = 0
-                while True:
-                    blocco = r.read(1 << 18)
-                    if not blocco:
-                        break
-                    f.write(blocco)
-                    fatto += len(blocco)
-                    if progresso:
-                        progresso(fatto, m["size"])
-            if os.path.getsize(tmp) != m["size"] or _sha256(tmp) != m["sha256"]:
-                raise IAError("il file scaricato non è integro")
-            os.replace(tmp, dest)
-            return dest
-        except Exception as e:
-            errore = errore or e  # si segnala il primo problema
-            try:
-                os.remove(tmp)
-            except OSError:
-                pass
-    raise IAError(str(errore))
 
 
 def provider():
