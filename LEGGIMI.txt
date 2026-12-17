@@ -15,7 +15,7 @@ In alternativa puoi creare tu il file .exe singolo:
    anche su altri PC Windows che non hanno Python.
 
 In alternativa, senza creare l'exe: doppio clic su RidimensionaImmagini.py
-(prima installa i componenti con:  py -m pip install pillow pillow-heif tkinterdnd2 numpy onnxruntime).
+(prima installa i componenti con:  py -m pip install pillow pillow-heif tkinterdnd2).
 
 La guida completa si trova nel programma: menu "?" > Guida (oppure tasto F1).
 

@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.17 beta"
+APP_VERSION = "0.18 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -159,7 +159,6 @@ try:
 except Exception:
     pass
 
-import ia_ingrandimento as ia
 
 
 def is_installed():
@@ -219,7 +218,11 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.17 beta - 17 dicembre 2026
+CHANGELOG = """## 0.18 beta - 17 dicembre 2026
+- Tolto l'ingrandimento con l'IA introdotto nelle versioni 0.13-0.17: il programma torna leggero (Setup e file .exe di nuovo di circa 20 e 28 MB) e con le tre sezioni di prima: Dimensioni, Peso dei file, Salvataggio.
+- Restano le novità di scansione e arresto della 0.16: ricerca delle cartelle in secondo piano, pulsante Ferma, elenco bloccato durante il lavoro e salvataggio dei file senza immagini a metà.
+
+## 0.17 beta - 17 dicembre 2026
 - Il modello "Qualità" dell'IA è ora incluso nel programma: non si scarica più nulla durante l'uso e l'IA funziona anche senza internet. Il programma è più grande di circa 33 MB.
 
 ## 0.16 beta - 17 dicembre 2026
@@ -674,9 +677,6 @@ SECTION_COLORS = {
     "salva": "#E2AA78",   # pesca
 }
 
-# Sezione dell'IA: sfondo pieno, unica non grigia
-IA_COLORS = {"viola": "#5B3FB0", "fondo": "#EFE9FB", "testo": "#26145C"}
-
 # --------------------------------------------------------------------------- formati
 
 Image.init()
@@ -738,7 +738,7 @@ Se non indichi una cartella di destinazione, per ogni cartella il programma crea
 
 # 2. Dimensioni in pixel
 Qui decidi se cambiare le dimensioni in pixel (larghezza × altezza) delle immagini.
-- Mantieni le dimensioni originali: i pixel restano quelli dell'originale. È la scelta giusta se ti interessa solo ridurre il peso dei file (sezione 4) o cambiare formato.
+- Mantieni le dimensioni originali: i pixel restano quelli dell'originale. È la scelta giusta se ti interessa solo ridurre il peso dei file (sezione 3) o cambiare formato.
 - Ridimensiona a: indica la larghezza e l'altezza desiderate e scegli una modalità.
 Le modalità di ridimensionamento sono tre:
 - Adatta entro le dimensioni: l'immagine viene rimpicciolita finché non sta tutta dentro il riquadro indicato, senza essere deformata. Esempio: con 1920 × 1080, una foto orizzontale 4000 × 3000 diventa 1440 × 1080, una verticale 3000 × 4000 diventa 810 × 1080.
@@ -747,17 +747,7 @@ Le modalità di ridimensionamento sono tre:
 Nella modalità "Adatta" puoi mettere 0 in uno dei due campi: quel lato viene calcolato in automatico. Esempio: larghezza 800 e altezza 0 porta tutte le immagini a 800 pixel di larghezza.
 L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
 
-# 3. Ingrandimento e miglioramento con l'IA (facoltativo)
-Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Usa l'IA" nella sezione viola. Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
-- Se hai scelto "Ridimensiona a", l'IA lavora solo sulle immagini che diventano più grandi dell'originale; le altre si ridimensionano come sempre. Con l'IA attiva la casella "Non ingrandire le immagini piccole" non conta.
-- Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore. Con "1× (solo qualità)" l'immagine resta della stessa misura e l'IA ne toglie sgranatura e artefatti migliorandone la nitidezza (tempi simili al 4×; su foto già nitide il miglioramento è poco visibile e può dare un aspetto un po' "liscio").
-- Livello "Veloce": modello piccolo. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine). Entrambi i modelli sono inclusi nel programma: non si scarica nulla.
-- Il programma usa la scheda video se può, altrimenti il processore. Con molte immagini grandi l'elaborazione può durare a lungo: l'avanzamento è indicato in basso.
-- "Intensità dell'IA": 100% è l'effetto pieno; abbassandola si mescola il risultato dell'IA con il ridimensionamento normale (0% = come senza IA). Utile per ridurre l'aspetto troppo "liscio" o le alterazioni del testo piccolo. Il cursore c'è anche nell'anteprima e il risultato si aggiorna subito.
-- Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
-Attenzione: l'IA inventa dettagli plausibili. Su foto e screenshot di solito va bene, ma sul testo piccolo può alterare le lettere e le cifre: controlla il risultato nell'anteprima prima di usarlo in documenti ufficiali.
-
-# 4. Peso dei file
+# 3. Peso dei file
 Qui decidi se le nuove immagini devono rispettare un peso massimo. Le due caselle si possono usare da sole o insieme, e si combinano con qualsiasi scelta della sezione 2.
 
 ## Peso massimo per ogni immagine
@@ -784,7 +774,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - Pixel e peso: "Ridimensiona a" 1920 × 1080 e "Peso massimo totale" 20 MB. Prima si riducono i pixel, poi la compressione viene regolata per stare nei 20 MB.
 - Solo conversione: "Mantieni le dimensioni originali", nessun limite e formato JPEG. Utile per esempio per trasformare le foto HEIC dell'iPhone in JPEG.
 
-# 5. Salvataggio
+# 4. Salvataggio
 - Formato: senza limiti di peso puoi mantenere il formato di ciascuna immagine ("Come l'originale") oppure convertirle tutte in un unico formato. Con "Come l'originale", le immagini in un formato che il programma non sa scrivere (per esempio PSD o ICO) vengono salvate in PNG.
 - Con i limiti di peso si può scegliere solo fra i formati compressi: JPEG, WebP, AVIF e HEIC.
 - Qualità: da 1 a 100; stabilisce quanto vengono compressi i file JPEG, WebP, AVIF e HEIC. Tra 80 e 90 si ottiene un buon compromesso fra qualità e peso. La casella compare solo quando serve: con i limiti di peso la qualità viene scelta in automatico, mentre i formati senza perdita (PNG, TIFF, BMP, GIF, JPEG 2000, TGA) non la usano.
@@ -801,13 +791,13 @@ Attenzione: se nella cartella di destinazione esiste già un file con lo stesso 
 - BMP, GIF, JPEG 2000, TGA: per esigenze particolari. GIF è limitato a 256 colori, quindi non è adatto alle foto.
 Nel dubbio, usa JPEG.
 
-# 6. Avvia e Ferma
+# 5. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Con le cartelle grandi la ricerca delle immagini avviene in secondo piano: la finestra resta libera e compare "scansione in corso…".
 Per interrompere premi "Ferma" (rosso): il lavoro si ferma subito, le immagini già salvate restano e nessuna viene lasciata a metà. Durante il lavoro l'elenco è bloccato; si sblocca alla fine o con "Ferma".
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
-# 7. Anteprima della qualità
+# 6. Anteprima della qualità
 Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della qualità..." (accanto a "Ridimensiona", oppure dal menu File): si apre una finestra con le immagini della scheda aperta e le impostazioni attuali. Non viene salvato nulla.
 - Il risultato mostrato è quello vero: viene calcolato con lo stesso procedimento del ridimensionamento (pixel, peso per immagine, peso totale, formato).
 - L'elenco a sinistra indica, per ogni immagine, il peso prima, il peso dopo e la qualità usata (se i pixel sono ridotti, anche la percentuale). Il segno ~ indica una stima. Clicca sulle intestazioni per ordinare, per esempio per qualità: la più bassa è scritta in rosso.
@@ -819,7 +809,7 @@ Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della
 - Con "Riempi e ritaglia", una linea tratteggiata sulla miniatura indica la parte che resta nel risultato.
 - Se cambi le impostazioni nella finestra principale, l'anteprima si aggiorna da sola quando ci torni. Se aggiungi o togli immagini, riapri l'anteprima.
 
-# 8. Aggiornamenti e novità
+# 7. Aggiornamenti e novità
 All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il lavoro, se è disponibile una versione più recente. Se c'è, mostra una finestra con le novità e tre scelte:
 - Aggiorna ora: il programma scarica il Setup della nuova versione, controlla che il file sia integro, poi si chiude, si aggiorna (compare una breve barra di avanzamento) e si riapre da solo, confermando l'aggiornamento. Non serve essere amministratore.
 - Se usi ancora il file .exe singolo (versioni fino alla 0.10 o il file portatile), la prima volta il programma ti propone di installarlo sul computer: si apre più in fretta, compare nel menu Start e da quel momento si aggiorna con il Setup. Il vecchio file .exe puoi eliminarlo. Se rispondi "No" non lo chiede più; dal menu "?" > "Controlla aggiornamenti" puoi sempre farlo.
@@ -1003,9 +993,6 @@ def _plan_dims(W, H, s):
     """Dimensioni finali (alla scala 1) e riquadro sorgente per un'immagine raddrizzata W × H."""
     if s["resize"]:
         return compute_geometry(W, H, s["tw"], s["th"], s["mode"], s["no_upscale"])
-    if s.get("ai"):  # senza dimensioni indicate, l'IA ingrandisce di 1 (solo qualità), 2 o 4 volte
-        f = int(s.get("ai_factor", 2))
-        return W * f, H * f, (0, 0, W, H)
     return W, H, (0, 0, W, H)
 
 
@@ -1040,11 +1027,6 @@ def load_base(path, s, scale=1.0):
         w, h, box = _plan_dims(W, H, s)
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
         f = max(tw / (box[2] - box[0]), th / (box[3] - box[1]))  # pixel finali per pixel sorgente
-        # ingrandimento con l'IA: solo alla misura piena e solo quando l'immagine diventa davvero più grande
-        # (con fattore 1× le dimensioni restano quelle originali e l'IA migliora soltanto la qualità)
-        use_ai = bool(s.get("ai")) and scale >= 0.999 and (f > 1.0001 or not s.get("resize"))
-        if use_ai:
-            f = 1.0  # niente decodifica ridotta
         if f <= 0.5 and im.format in ("JPEG", "MPO"):
             im.draft(None, (math.ceil(raw_w * f), math.ceil(raw_h * f)))
         dec_w, dec_h = im.size  # dimensioni effettivamente decodificate (prima della rotazione)
@@ -1062,17 +1044,7 @@ def load_base(path, s, scale=1.0):
     kx, ky = full[0] / im.width, full[1] / im.height
     box = (max(0.0, box[0] / kx), max(0.0, box[1] / ky),
            min(float(im.width), box[2] / kx), min(float(im.height), box[3] / ky))
-    if use_ai:
-        base_im = im
-        im = ia.ingrandisci_con_memoria(path, im, (tw, th), box, s.get("ai_level", "veloce"),
-                                        s.get("_ai_cb"), s.get("_ai_cancel"))
-        k = max(0, min(100, int(s.get("ai_strength", 100)))) / 100.0
-        if k < 0.999:  # intensità ridotta: si mescola il risultato dell'IA con il ridimensionamento normale
-            plain = base_im.resize((tw, th), LANCZOS, box=box)
-            if plain.mode != im.mode:
-                plain = plain.convert(im.mode)
-            im = Image.blend(plain, im, k)
-    elif (tw, th) != im.size or box != (0, 0, im.width, im.height):
+    if (tw, th) != im.size or box != (0, 0, im.width, im.height):
         im = im.resize((tw, th), LANCZOS, box=box)
     return im, icc, fmt, scale
 
@@ -1175,9 +1147,6 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
                 raise Cancelled()
             _report(kind, val)
     stato = ["Elaborazione"]
-    if s.get("ai"):  # l'IA segnala l'avanzamento di ogni immagine
-        s = dict(s, _ai_cb=lambda p: report("status", "%s: ingrandimento con l'IA al %d%%" % (stato[0], p)))
-
     def fail(path, e):
         errors.append("%s: %s" % (os.path.basename(path), friendly_error(e)))
 
@@ -1695,47 +1664,8 @@ class App:
         self.chk_noup.grid(row=3, column=1, columnspan=5, sticky="w", padx=(10, 0), pady=(0, 8))
         self.px_widgets = [lbl, sp_w, lbl2, sp_h, lbl3, lbl4]
 
-        # --- ingrandimento e miglioramento con l'intelligenza artificiale (sezione a sfondo pieno)
-        gi = self.make_ia_section(2)
-        LAV, VIO, INK = IA_COLORS["fondo"], IA_COLORS["viola"], IA_COLORS["testo"]
-        self.ai = tk.BooleanVar(value=False)
-        gai = tk.Frame(gi, bg=LAV)
-        gai.pack(anchor="w", padx=10, pady=(8, 4))
-        tk.Checkbutton(gai, text="Usa l'IA (immagini e screenshot)", variable=self.ai, command=self.update_state,
-                       bg=LAV, fg=INK, activebackground=LAV, activeforeground=INK, selectcolor="#ffffff",
-                       font=("Segoe UI", 9, "bold")).pack(side="left")
-        self.lbl_ai_f = tk.Label(gai, text="Ingrandimento:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
-        self.lbl_ai_f.pack(side="left", padx=(16, 0))
-        self.ai_factor = tk.StringVar(value="2×")
-        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["1× (solo qualità)", "2×", "4×"],
-                                     state="readonly", width=16)
-        self.cmb_ai_f.pack(side="left", padx=(4, 12))
-        self.cmb_ai_f.bind("<<ComboboxSelected>>", lambda e: self.update_state())
-        self.lbl_ai_l = tk.Label(gai, text="Livello:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
-        self.lbl_ai_l.pack(side="left")
-        self.ai_levels = ["Veloce", "Qualità (più lento)"]
-        self.ai_level = tk.StringVar(value=self.ai_levels[0])
-        self.cmb_ai_l = ttk.Combobox(gai, textvariable=self.ai_level, values=self.ai_levels, state="readonly", width=30)
-        self.cmb_ai_l.pack(side="left", padx=4)
-        self.ai_strength = tk.IntVar(value=100)
-        gst = tk.Frame(gi, bg=LAV)
-        gst.pack(anchor="w", padx=10, pady=(0, 4))
-        self.lbl_ai_s = tk.Label(gst, text="Intensità dell'IA:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
-        self.lbl_ai_s.pack(side="left")
-        self.scl_ai = tk.Scale(gst, from_=0, to=100, resolution=5, orient="horizontal", length=220, showvalue=0,
-                               variable=self.ai_strength, bg=LAV, troughcolor="#c9bdf0", highlightthickness=0,
-                               activebackground=VIO, sliderrelief="flat", bd=0)
-        self.scl_ai.pack(side="left", padx=8)
-        self.lbl_ai_pct = tk.Label(gst, width=5, bg=LAV, fg=INK, font=("Segoe UI", 9, "bold"), text="100%")
-        self.lbl_ai_pct.pack(side="left")
-        self.ai_strength.trace_add("write", lambda *a: self.lbl_ai_pct.configure(text="%d%%" % self.ai_strength.get()))
-        self.ai_hint = tk.StringVar()
-        self.lbl_ai_hint = tk.Label(gi, textvariable=self.ai_hint, bg=LAV, fg="#4a3a85", wraplength=700,
-                                    justify="left", anchor="w")
-        self.lbl_ai_hint.pack(anchor="w", padx=(10, 10), pady=(0, 8))
-
         # --- peso dei file
-        gw = self.make_section(3, "Peso dei file", "peso")
+        gw = self.make_section(2, "Peso dei file", "peso")
         gwi = ttk.Frame(gw)
         gwi.pack(anchor="w")
         self.per_file = tk.BooleanVar(value=False)
@@ -1767,7 +1697,7 @@ class App:
             anchor="w", padx=10, pady=(0, 8))
 
         # --- salvataggio
-        go = self.make_section(4, "Salvataggio", "salva")
+        go = self.make_section(3, "Salvataggio", "salva")
         self.fmt_pixel_values = [ORIGINAL] + [f[0] for f in OUT_FORMATS]
         self.fmt_weight_values = [f[0] for f in LOSSY_FORMATS]
         self.fmt_pixel = ORIGINAL
@@ -1805,12 +1735,12 @@ class App:
 
         # --- avanzamento e comandi
         self.progress = ttk.Progressbar(root, mode="determinate")
-        self.progress.grid(row=5, column=0, sticky="ew", padx=10, pady=(10, 2))
+        self.progress.grid(row=4, column=0, sticky="ew", padx=10, pady=(10, 2))
         self.status = tk.StringVar(value="Pronto.")
-        ttk.Label(root, textvariable=self.status).grid(row=6, column=0, sticky="w", padx=10)
+        ttk.Label(root, textvariable=self.status).grid(row=5, column=0, sticky="w", padx=10)
 
         cf = ttk.Frame(root)
-        cf.grid(row=7, column=0, sticky="w", padx=10, pady=(6, 12))
+        cf.grid(row=6, column=0, sticky="w", padx=10, pady=(6, 12))
         self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
         self.btn_start.pack(side="left")
         self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
@@ -1853,16 +1783,6 @@ class App:
             webbrowser.open(RELEASES_URL + "/latest")
 
     # --- sezioni con barra laterale colorata
-    def make_ia_section(self, row):
-        """Sezione dell'IA: intestazione e contorno viola, sfondo lavanda pieno (si distingue subito dalle altre)."""
-        outer = tk.Frame(self.root, bg=IA_COLORS["viola"], bd=0)
-        outer.grid(row=row, column=0, sticky="ew", padx=10, pady=4)
-        tk.Label(outer, text="Ingrandimento e miglioramento con l'IA   (facoltativo)", bg=IA_COLORS["viola"], fg="#ffffff",
-                 font=("Segoe UI", 10, "bold"), anchor="w", padx=10, pady=3).pack(fill="x")
-        body = tk.Frame(outer, bg=IA_COLORS["fondo"])
-        body.pack(fill="both", expand=True, padx=2, pady=(0, 2))
-        return body
-
     def make_section(self, row, title, key):
         """Crea una sezione con la barra colorata a sinistra e restituisce il contenitore dei controlli."""
         outer = ttk.Frame(self.root)
@@ -2461,26 +2381,7 @@ class App:
             w.configure(state="normal" if resize else "disabled")
         self.cmb_mode.configure(state="readonly" if resize else "disabled")
         fit = self.mode.get() == self.modes[0]
-        ai = self.ai.get()
-        self.chk_noup.configure(state="normal" if resize and fit and not ai else "disabled")
-        self.cmb_ai_f.configure(state="readonly" if ai and not resize else "disabled")
-        self.lbl_ai_f.configure(state="normal" if ai and not resize else "disabled")
-        self.cmb_ai_l.configure(state="readonly" if ai else "disabled")
-        self.scl_ai.configure(state="normal" if ai else "disabled")
-        self.lbl_ai_s.configure(state="normal" if ai else "disabled")
-        self.lbl_ai_l.configure(state="normal" if ai else "disabled")
-        if not ai:
-            self.ai_hint.set("Seleziona \"Usa l'IA\" per ingrandire o migliorare la qualità di immagini e screenshot.")
-        elif resize:
-            self.ai_hint.set("Vengono ingrandite con l'IA solo le immagini che diventano più grandi dell'originale; "
-                             "le altre si ridimensionano come sempre.")
-        else:
-            if self.ai_factor.get().startswith("1"):
-                self.ai_hint.set("Le immagini restano della stessa misura: l'IA toglie sgranatura e artefatti e ne "
-                                 "migliora la nitidezza. Su foto già nitide il miglioramento è poco visibile.")
-            else:
-                self.ai_hint.set("Ogni immagine viene ingrandita di 2 o 4 volte con l'IA. Per ottenere una misura "
-                                 "precisa scegli \"Ridimensiona a\".")
+        self.chk_noup.configure(state="normal" if resize and fit else "disabled")
 
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
@@ -2571,12 +2472,6 @@ class App:
         self.btn_stop.configure(state="disabled")
         self.status.set("Interruzione in corso...")
 
-    def _ai_check(self):
-        """Controllo di stop per l'IA (viene chiamato a ogni tassello dell'immagine)."""
-        if self.stop_ev.is_set():
-            raise Cancelled()
-        return False
-
     def on_close(self):
         if self.running or self.busy:
             if not messagebox.askyesno(APP_NAME, "C'è un'elaborazione in corso.\n\nVuoi fermarla e chiudere il programma?\n"
@@ -2612,38 +2507,14 @@ class App:
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
         return {
             "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode,
-            "no_upscale": self.no_upscale.get() and not self.ai.get(),
+            "no_upscale": self.no_upscale.get(),
             "per_file": self.per_file.get(), "max_kb": max_kb,
             "total": self.total.get(), "total_bytes": int(total_mb * 1024 * 1024),
             "allow_shrink": self.allow_shrink.get(),
             "out_fmt": ORIGINAL if self.fmt_pixel == ORIGINAL else label_to_fmt[self.fmt_pixel],
             "weight_fmt": label_to_fmt[self.fmt_weight],
             "quality": quality, "suffix": self.suffix.get(),
-            "ai": self.ai.get(), "ai_level": "qualita" if self.ai_level.get() == self.ai_levels[1] else "veloce",
-            "ai_strength": int(self.ai_strength.get()),
-            "ai_factor": 4 if self.ai_factor.get().startswith("4") else (1 if self.ai_factor.get().startswith("1") else 2),
         }
-
-    # --- ingrandimento con l'IA
-    def ai_ready(self, settings):
-        """Prepara l'ingrandimento con l'IA: controlla che il componente e il modello siano presenti.
-        Restituisce False se non si può proseguire (e in quel caso l'utente è già stato avvisato)."""
-        if not settings.get("ai"):
-            return True
-        try:
-            import onnxruntime  # noqa: F401
-        except Exception:
-            messagebox.showwarning(APP_NAME, "L'ingrandimento con l'IA non è disponibile in questa versione del programma "
-                                             "(manca il componente di calcolo).\n\nTogli la spunta da \"Ingrandisci con l'IA\" "
-                                             "per continuare.")
-            return False
-        lvl = settings["ai_level"]
-        if ia.disponibile(lvl):
-            return True
-        messagebox.showwarning(APP_NAME, "Il modello dell'IA (livello %s) non è stato trovato: il programma non è "
-                                         "completo.\n\nReinstallalo con l'ultimo Setup oppure togli la spunta da "
-                                         "\"Usa l'IA\"." % ia.MODELLI[lvl]["nome"])
-        return False
 
     def start(self):
         if self.running or self.busy:
@@ -2653,12 +2524,10 @@ class App:
             return
         if not self.check_items():
             return
-        if not self.ai_ready(settings):
-            return
         self.begin_work(True)
         self.progress.configure(maximum=1, value=0)
         self.status.set("Ricerca delle immagini...")
-        settings = dict(settings, _stop=self.stop_ev.is_set, _ai_cancel=self._ai_check)
+        settings = dict(settings, _stop=self.stop_ev.is_set)
         items = [dict(it) for it in self.items]
         args = (items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get(), settings)
         threading.Thread(target=self.worker, args=args, daemon=True).start()
@@ -2672,8 +2541,6 @@ class App:
         if settings is None:
             return
         if not self.check_items():
-            return
-        if not self.ai_ready(settings):
             return
         self.begin_work(False)
         self.status.set("Preparazione dell'anteprima...")
@@ -2731,8 +2598,6 @@ class App:
             result = (prog[0], [], "", None)
         except Exception as e:
             result = (0, ["Nessuna immagine salvata. %s" % e], "", None)
-        finally:
-            ia.svuota_memoria()  # le immagini ingrandite tenute da parte non servono più
         if stopped:
             self.queue.put(("stopped", result[0]))
         self.queue.put(("done", result))
@@ -3299,19 +3164,6 @@ class PreviewWindow:
         self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=330)
         for w in (self.lbl_before, self.lbl_after, self.lbl_low):
             w.pack(fill="x", padx=8, pady=1)
-        # intensità dell'IA: è la stessa della finestra principale, il risultato si aggiorna da solo
-        self.ai_row = ttk.Frame(ctl)
-        self.ai_row.grid(row=6, column=0, columnspan=8, sticky="w", pady=(6, 0))
-        ttk.Label(self.ai_row, text="Intensità dell'IA:").pack(side="left")
-        ttk.Scale(self.ai_row, from_=0, to=100, orient="horizontal", length=170, variable=self.app.ai_strength,
-                  command=lambda v: self.app.ai_strength.set(int(round(float(v) / 5.0) * 5))).pack(side="left", padx=8)
-        self.ai_pct = ttk.Label(self.ai_row, width=5, text="%d%%" % self.app.ai_strength.get())
-        self.ai_pct.pack(side="left")
-        self.app.ai_strength.trace_add("write", lambda *a: self.ai_pct.winfo_exists() and self.ai_pct.configure(
-            text="%d%%" % self.app.ai_strength.get()))
-        if not self.s.get("ai"):
-            self.ai_row.grid_remove()
-
         # --- riquadri prima / dopo, a tutta larghezza
         panes = ttk.Frame(win, padding=(12, 8, 12, 0))
         panes.grid(row=1, column=0, sticky="nsew")
@@ -3555,10 +3407,6 @@ class PreviewWindow:
 
     def apply_settings(self, new):
         self.s = new
-        if new.get("ai"):
-            self.ai_row.grid()
-        else:
-            self.ai_row.grid_remove()
         self.gen += 1
         if self.batch_running:
             self.cancel.set()
@@ -4092,28 +3940,6 @@ def run_selftest(log_path):
         check("icona del programma presente", os.path.exists(resource_path("RidimensionaImmagini.ico"))
               and os.path.exists(resource_path("icona.png")))
         check("rilevamento installazione (non installato qui)", is_installed() in (False, True))
-        try:
-            import onnxruntime  # noqa: F401
-            im_t = Image.new("RGB", (40, 30), (120, 160, 200))
-            out_t = ia.ingrandisci(im_t, (100, 75), (0, 0, 40, 30), "veloce")
-            check("ingrandimento con l'IA (modello Veloce, %s)" % ia.provider()[0].replace("ExecutionProvider", ""),
-                  out_t.size == (100, 75) and ia.disponibile("veloce"))
-            out_q = ia.ingrandisci(im_t, (80, 60), (0, 0, 40, 30), "qualita")
-            check("ingrandimento con l'IA (modello Qualità incluso)", out_q.size == (80, 60) and ia.disponibile("qualita"))
-            out_1 = ia.ingrandisci(im_t, (40, 30), (0, 0, 40, 30), "veloce")
-            check("miglioramento con l'IA senza cambiare i pixel (1×)", out_1.size == (40, 30))
-            fp = os.path.join(tempfile.mkdtemp(), "t.png")
-            Image.effect_noise((60, 40), 30).convert("RGB").save(fp)
-            b0 = load_base(fp, {"resize": False, "ai": True, "ai_level": "veloce", "ai_factor": 1, "ai_strength": 0})[0]
-            b5 = load_base(fp, {"resize": False, "ai": True, "ai_level": "veloce", "ai_factor": 1, "ai_strength": 50})[0]
-            with Image.open(fp) as o:
-                o0 = o.convert("RGB")
-            check("intensità dell'IA (0% = originale, 50% = mescolata)", b0.size == (60, 40)
-                  and b0.tobytes() == o0.tobytes() and b5.tobytes() != o0.tobytes())
-        except ImportError:
-            check("ingrandimento con l'IA: componente onnxruntime assente", False)
-        except Exception as e:
-            check("ingrandimento con l'IA: %s" % e, False)
         try:
             tmp = tempfile.mkdtemp()
             os.makedirs(os.path.join(tmp, "A", "B"))
