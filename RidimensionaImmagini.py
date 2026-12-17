@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.15 beta"
+APP_VERSION = "0.16 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -219,7 +219,13 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.15 beta - 17 dicembre 2026
+CHANGELOG = """## 0.16 beta - 17 dicembre 2026
+- Il programma non si blocca più con le cartelle grandi: la ricerca delle immagini avviene in secondo piano (compare "scansione in corso…") sia quando aggiungi una cartella sia quando avvii l'elaborazione o apri l'anteprima.
+- Nuovo pulsante rosso "Ferma": interrompe subito l'elaborazione, anche a metà di un'immagine con l'IA. Le immagini già salvate restano e nessuna viene lasciata a metà.
+- Mentre il programma lavora l'elenco è bloccato; chiudendo la finestra durante il lavoro il programma chiede se fermarlo.
+- L'ingrandimento e miglioramento con l'IA ha una sezione tutta sua, con intestazione viola e sfondo lavanda, ben distinta dalle altre. Le sezioni sono ora numerate 1-4 (dimensioni, IA, peso, salvataggio).
+
+## 0.15 beta - 17 dicembre 2026
 - Nuovo cursore "Intensità dell'IA" (0-100%), nelle impostazioni e nell'anteprima: mescola il risultato dell'IA con il ridimensionamento normale, così puoi scegliere quanto far intervenire l'IA. Nell'anteprima il risultato si aggiorna subito, senza rifare il calcolo dell'IA.
 
 ## 0.14 beta - 17 dicembre 2026
@@ -665,6 +671,9 @@ SECTION_COLORS = {
     "salva": "#E2AA78",   # pesca
 }
 
+# Sezione dell'IA: sfondo pieno, unica non grigia
+IA_COLORS = {"viola": "#5B3FB0", "fondo": "#EFE9FB", "testo": "#26145C"}
+
 # --------------------------------------------------------------------------- formati
 
 Image.init()
@@ -726,7 +735,7 @@ Se non indichi una cartella di destinazione, per ogni cartella il programma crea
 
 # 2. Dimensioni in pixel
 Qui decidi se cambiare le dimensioni in pixel (larghezza × altezza) delle immagini.
-- Mantieni le dimensioni originali: i pixel restano quelli dell'originale. È la scelta giusta se ti interessa solo ridurre il peso dei file (sezione 3) o cambiare formato.
+- Mantieni le dimensioni originali: i pixel restano quelli dell'originale. È la scelta giusta se ti interessa solo ridurre il peso dei file (sezione 4) o cambiare formato.
 - Ridimensiona a: indica la larghezza e l'altezza desiderate e scegli una modalità.
 Le modalità di ridimensionamento sono tre:
 - Adatta entro le dimensioni: l'immagine viene rimpicciolita finché non sta tutta dentro il riquadro indicato, senza essere deformata. Esempio: con 1920 × 1080, una foto orizzontale 4000 × 3000 diventa 1440 × 1080, una verticale 3000 × 4000 diventa 810 × 1080.
@@ -735,8 +744,8 @@ Le modalità di ridimensionamento sono tre:
 Nella modalità "Adatta" puoi mettere 0 in uno dei due campi: quel lato viene calcolato in automatico. Esempio: larghezza 800 e altezza 0 porta tutte le immagini a 800 pixel di larghezza.
 L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
 
-## Ingrandisci con l'IA (facoltativo)
-Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Ingrandisci con l'IA". Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
+# 3. Ingrandimento e miglioramento con l'IA (facoltativo)
+Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un ingrandimento normale, spunta "Usa l'IA" nella sezione viola. Funziona sul tuo computer, senza inviare le immagini a nessun servizio.
 - Se hai scelto "Ridimensiona a", l'IA lavora solo sulle immagini che diventano più grandi dell'originale; le altre si ridimensionano come sempre. Con l'IA attiva la casella "Non ingrandire le immagini piccole" non conta.
 - Se hai scelto "Mantieni le dimensioni originali", scegli "Ingrandimento" 2× o 4×: ogni immagine viene ingrandita di quel fattore. Con "1× (solo qualità)" l'immagine resta della stessa misura e l'IA ne toglie sgranatura e artefatti migliorandone la nitidezza (tempi simili al 4×; su foto già nitide il miglioramento è poco visibile e può dare un aspetto un po' "liscio").
 - Livello "Veloce": modello piccolo già incluso nel programma. Livello "Qualità": dà più dettaglio ma è molto più lento (senza una buona scheda video può richiedere minuti per immagine); si scarica la prima volta che lo scegli e resta nel computer.
@@ -745,7 +754,7 @@ Per ingrandire immagini e screenshot piccoli o sgranati con più dettaglio di un
 - Con i limiti di peso l'IA agisce solo quando le immagini restano ingrandite alla misura piena.
 Attenzione: l'IA inventa dettagli plausibili. Su foto e screenshot di solito va bene, ma sul testo piccolo può alterare le lettere e le cifre: controlla il risultato nell'anteprima prima di usarlo in documenti ufficiali.
 
-# 3. Peso dei file
+# 4. Peso dei file
 Qui decidi se le nuove immagini devono rispettare un peso massimo. Le due caselle si possono usare da sole o insieme, e si combinano con qualsiasi scelta della sezione 2.
 
 ## Peso massimo per ogni immagine
@@ -772,7 +781,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - Pixel e peso: "Ridimensiona a" 1920 × 1080 e "Peso massimo totale" 20 MB. Prima si riducono i pixel, poi la compressione viene regolata per stare nei 20 MB.
 - Solo conversione: "Mantieni le dimensioni originali", nessun limite e formato JPEG. Utile per esempio per trasformare le foto HEIC dell'iPhone in JPEG.
 
-# 4. Salvataggio
+# 5. Salvataggio
 - Formato: senza limiti di peso puoi mantenere il formato di ciascuna immagine ("Come l'originale") oppure convertirle tutte in un unico formato. Con "Come l'originale", le immagini in un formato che il programma non sa scrivere (per esempio PSD o ICO) vengono salvate in PNG.
 - Con i limiti di peso si può scegliere solo fra i formati compressi: JPEG, WebP, AVIF e HEIC.
 - Qualità: da 1 a 100; stabilisce quanto vengono compressi i file JPEG, WebP, AVIF e HEIC. Tra 80 e 90 si ottiene un buon compromesso fra qualità e peso. La casella compare solo quando serve: con i limiti di peso la qualità viene scelta in automatico, mentre i formati senza perdita (PNG, TIFF, BMP, GIF, JPEG 2000, TGA) non la usano.
@@ -789,11 +798,13 @@ Attenzione: se nella cartella di destinazione esiste già un file con lo stesso 
 - BMP, GIF, JPEG 2000, TGA: per esigenze particolari. GIF è limitato a 256 colori, quindi non è adatto alle foto.
 Nel dubbio, usa JPEG.
 
-# 5. Avvia
+# 6. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
+Con le cartelle grandi la ricerca delle immagini avviene in secondo piano: la finestra resta libera e compare "scansione in corso…".
+Per interrompere premi "Ferma" (rosso): il lavoro si ferma subito, le immagini già salvate restano e nessuna viene lasciata a metà. Durante il lavoro l'elenco è bloccato; si sblocca alla fine o con "Ferma".
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
-# 6. Anteprima della qualità
+# 7. Anteprima della qualità
 Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della qualità..." (accanto a "Ridimensiona", oppure dal menu File): si apre una finestra con le immagini della scheda aperta e le impostazioni attuali. Non viene salvato nulla.
 - Il risultato mostrato è quello vero: viene calcolato con lo stesso procedimento del ridimensionamento (pixel, peso per immagine, peso totale, formato).
 - L'elenco a sinistra indica, per ogni immagine, il peso prima, il peso dopo e la qualità usata (se i pixel sono ridotti, anche la percentuale). Il segno ~ indica una stima. Clicca sulle intestazioni per ordinare, per esempio per qualità: la più bassa è scritta in rosso.
@@ -805,7 +816,7 @@ Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della
 - Con "Riempi e ritaglia", una linea tratteggiata sulla miniatura indica la parte che resta nel risultato.
 - Se cambi le impostazioni nella finestra principale, l'anteprima si aggiorna da sola quando ci torni. Se aggiungi o togli immagini, riapri l'anteprima.
 
-# 7. Aggiornamenti e novità
+# 8. Aggiornamenti e novità
 All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il lavoro, se è disponibile una versione più recente. Se c'è, mostra una finestra con le novità e tre scelte:
 - Aggiorna ora: il programma scarica il Setup della nuova versione, controlla che il file sia integro, poi si chiude, si aggiorna (compare una breve barra di avanzamento) e si riapre da solo, confermando l'aggiornamento. Non serve essere amministratore.
 - Se usi ancora il file .exe singolo (versioni fino alla 0.10 o il file portatile), la prima volta il programma ti propone di installarlo sul computer: si apre più in fretta, compare nel menu Start e da quel momento si aggiorna con il Setup. Il vecchio file .exe puoi eliminarlo. Se rispondi "No" non lo chiede più; dal menu "?" > "Controlla aggiornamenti" puoi sempre farlo.
@@ -951,8 +962,10 @@ def output_path(src, out_dir, suffix, ext, used=None):
 
 def write_file(path, data):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "wb") as f:
+    tmp = path + ".parte"  # si scrive in un file provvisorio: uno stop non lascia mai un'immagine a metà
+    with open(tmp, "wb") as f:
         f.write(data)
+    os.replace(tmp, path)
 
 
 def fmt_size(n):
@@ -1135,7 +1148,7 @@ def describe_levels(levels):
     return q_txt
 
 
-def process_all(jobs, s, report=lambda kind, val: None, plan=None):
+def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     """
     Elabora tutte le immagini.
     jobs: elenco di (immagine, cartella di destinazione).
@@ -1149,6 +1162,15 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
     used = set()
     n = len(jobs)
     written = 0
+    prog = prog if prog is not None else [0]  # prog[0]: immagini già salvate (serve se si ferma l'elaborazione)
+    stop = s.get("_stop")
+    if stop:  # ogni segnalazione di avanzamento è anche un punto in cui ci si può fermare
+        _report = report
+
+        def report(kind, val):
+            if stop():
+                raise Cancelled()
+            _report(kind, val)
     stato = ["Elaborazione"]
     if s.get("ai"):  # l'IA segnala l'avanzamento di ogni immagine
         s = dict(s, _ai_cb=lambda p: report("status", "%s: ingrandimento con l'IA al %d%%" % (stato[0], p)))
@@ -1173,6 +1195,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
                 else:
                     write_file(output_path(path, out_dir, s["suffix"], OUT_BY_FMT[fmt][2], used), data)
                 written += 1
+                prog[0] = written
                 report("out", out_dir)
             except Exception as e:
                 fail(path, e)
@@ -1288,6 +1311,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
                     else:
                         write_file(output_path(path, out_dir, s["suffix"], ext, used), memo[best][1])
                     written += 1
+                    prog[0] = written
                     levels.append(ladder[best])
                     report("out", out_dir)
             except Exception as e:
@@ -1384,6 +1408,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None):
                 write_file(output_path(path, out_dir, s["suffix"], ext, used), data)
             total += len(data)
             written += 1
+            prog[0] = written
             report("out", out_dir)
         except Exception as e:
             fail(path, e)
@@ -1481,11 +1506,13 @@ def is_image(path):
     return os.path.splitext(path)[1].lower() in IMAGE_EXT_SET
 
 
-def scan_folder(folder, recursive, exclude=None):
+def scan_folder(folder, recursive, exclude=None, stop=None):
     """Elenca le immagini di una cartella (ed eventualmente delle sottocartelle).
     exclude: cartella da saltare (di solito quella di destinazione)."""
     found = []
     for root, dirs, files in os.walk(folder):
+        if stop and stop():
+            raise Cancelled()
         dirs[:] = sorted(d for d in dirs
                          if not (exclude and os.path.normcase(os.path.abspath(os.path.join(root, d))) == exclude))
         found += [os.path.join(root, f) for f in sorted(files, key=str.lower) if is_image(f)]
@@ -1499,7 +1526,7 @@ def default_folder_output(folder):
     return folder.rstrip("\\/") + "_ridimensionate"
 
 
-def make_jobs(items, user_out, recursive, keep_tree):
+def make_jobs(items, user_out, recursive, keep_tree, stop=None):
     """Dall'elenco (file e cartelle) ricava le coppie (immagine, cartella di destinazione), senza doppioni."""
     jobs, seen = [], set()
 
@@ -1517,7 +1544,7 @@ def make_jobs(items, user_out, recursive, keep_tree):
         folder = os.path.abspath(it["path"])
         base = os.path.abspath(user_out) if user_out else default_folder_output(folder)
         keep = recursive and keep_tree
-        for f in scan_folder(folder, recursive, os.path.normcase(base)):
+        for f in scan_folder(folder, recursive, os.path.normcase(base), stop):
             rel = os.path.relpath(os.path.dirname(f), folder)
             add(f, os.path.join(base, rel) if keep and rel != "." else base)
     return jobs
@@ -1545,6 +1572,12 @@ class App:
         self.last_out = None
         self.queue = queue.Queue()
         self.running = False
+        self.busy = False                 # preparazione dell'elenco per l'anteprima
+        self.locked = False               # elenco bloccato mentre il programma lavora
+        self.stop_ev = threading.Event()
+        self.bgq = queue.Queue()
+        self.stopped_n = None
+        self.list_buttons = []
         self.help_win = None
         self.changelog_win = None
         self.preview = None
@@ -1567,7 +1600,7 @@ class App:
         m_file.add_separator()
         m_file.add_command(label="Anteprima della qualità...", command=self.open_preview)
         m_file.add_separator()
-        m_file.add_command(label="Esci", command=root.destroy)
+        m_file.add_command(label="Esci", command=self.on_close)
         menubar.add_cascade(label="File", menu=m_file)
         m_help = tk.Menu(menubar, tearoff=0)
         m_help.add_command(label="Guida", accelerator="F1", command=self.show_help)
@@ -1603,7 +1636,9 @@ class App:
                           ("Aggiungi cartella...", self.browse_folder),
                           ("Rimuovi selezionate", self.remove_selected),
                           ("Svuota elenco", self.clear)):
-            ttk.Button(bf, text=text, width=20, command=cmd).pack(pady=2, fill="x")
+            b = ttk.Button(bf, text=text, width=20, command=cmd)
+            b.pack(pady=2, fill="x")
+            self.list_buttons.append(b)
         of = ttk.Frame(top)
         of.grid(row=2, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.recursive = tk.BooleanVar(value=True)
@@ -1657,44 +1692,47 @@ class App:
         self.chk_noup.grid(row=3, column=1, columnspan=5, sticky="w", padx=(10, 0), pady=(0, 8))
         self.px_widgets = [lbl, sp_w, lbl2, sp_h, lbl3, lbl4]
 
-        # ingrandimento con l'intelligenza artificiale (facoltativo)
+        # --- ingrandimento e miglioramento con l'intelligenza artificiale (sezione a sfondo pieno)
+        gi = self.make_ia_section(2)
+        LAV, VIO, INK = IA_COLORS["fondo"], IA_COLORS["viola"], IA_COLORS["testo"]
         self.ai = tk.BooleanVar(value=False)
-        gai = ttk.Frame(gp)
-        gai.grid(row=4, column=0, columnspan=6, sticky="w", padx=10, pady=(0, 6))
-        ttk.Checkbutton(gai, text="Ingrandisci / migliora con l'IA (immagini e screenshot)", variable=self.ai,
-                        command=self.update_state).pack(side="left")
-        self.lbl_ai_f = ttk.Label(gai, text="Ingrandimento:")
+        gai = tk.Frame(gi, bg=LAV)
+        gai.pack(anchor="w", padx=10, pady=(8, 4))
+        tk.Checkbutton(gai, text="Usa l'IA (immagini e screenshot)", variable=self.ai, command=self.update_state,
+                       bg=LAV, fg=INK, activebackground=LAV, activeforeground=INK, selectcolor="#ffffff",
+                       font=("Segoe UI", 9, "bold")).pack(side="left")
+        self.lbl_ai_f = tk.Label(gai, text="Ingrandimento:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
         self.lbl_ai_f.pack(side="left", padx=(16, 0))
         self.ai_factor = tk.StringVar(value="2×")
-        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["1× (solo qualità)", "2×", "4×"], state="readonly", width=16)
+        self.cmb_ai_f = ttk.Combobox(gai, textvariable=self.ai_factor, values=["1× (solo qualità)", "2×", "4×"],
+                                     state="readonly", width=16)
         self.cmb_ai_f.pack(side="left", padx=(4, 12))
         self.cmb_ai_f.bind("<<ComboboxSelected>>", lambda e: self.update_state())
-        self.lbl_ai_l = ttk.Label(gai, text="Livello:")
+        self.lbl_ai_l = tk.Label(gai, text="Livello:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
         self.lbl_ai_l.pack(side="left")
         self.ai_levels = ["Veloce", "Qualità (più lento, da scaricare)"]
         self.ai_level = tk.StringVar(value=self.ai_levels[0])
         self.cmb_ai_l = ttk.Combobox(gai, textvariable=self.ai_level, values=self.ai_levels, state="readonly", width=30)
         self.cmb_ai_l.pack(side="left", padx=4)
         self.ai_strength = tk.IntVar(value=100)
-        gst = ttk.Frame(gp)
-        gst.grid(row=5, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 6))
-        self.lbl_ai_s = ttk.Label(gst, text="Intensità dell'IA:")
+        gst = tk.Frame(gi, bg=LAV)
+        gst.pack(anchor="w", padx=10, pady=(0, 4))
+        self.lbl_ai_s = tk.Label(gst, text="Intensità dell'IA:", bg=LAV, fg=INK, disabledforeground="#8d82b5")
         self.lbl_ai_s.pack(side="left")
-        self.scl_ai = ttk.Scale(gst, from_=0, to=100, orient="horizontal", length=200, variable=self.ai_strength,
-                                command=lambda v: self.ai_strength.set(int(round(float(v) / 5.0) * 5)))
+        self.scl_ai = tk.Scale(gst, from_=0, to=100, resolution=5, orient="horizontal", length=220, showvalue=0,
+                               variable=self.ai_strength, bg=LAV, troughcolor="#c9bdf0", highlightthickness=0,
+                               activebackground=VIO, sliderrelief="flat", bd=0)
         self.scl_ai.pack(side="left", padx=8)
-        self.lbl_ai_pct = ttk.Label(gst, width=5)
+        self.lbl_ai_pct = tk.Label(gst, width=5, bg=LAV, fg=INK, font=("Segoe UI", 9, "bold"), text="100%")
         self.lbl_ai_pct.pack(side="left")
-        self.gst = gst
         self.ai_strength.trace_add("write", lambda *a: self.lbl_ai_pct.configure(text="%d%%" % self.ai_strength.get()))
-        self.lbl_ai_pct.configure(text="100%")
         self.ai_hint = tk.StringVar()
-        self.lbl_ai_hint = ttk.Label(gp, textvariable=self.ai_hint, foreground="#555", wraplength=700, justify="left")
-        self.lbl_ai_hint.grid(row=6, column=0, columnspan=6, sticky="w", padx=(30, 10), pady=(0, 8))
-        self.lbl_ai_hint.grid_remove()
+        self.lbl_ai_hint = tk.Label(gi, textvariable=self.ai_hint, bg=LAV, fg="#4a3a85", wraplength=700,
+                                    justify="left", anchor="w")
+        self.lbl_ai_hint.pack(anchor="w", padx=(10, 10), pady=(0, 8))
 
         # --- peso dei file
-        gw = self.make_section(2, "Peso dei file", "peso")
+        gw = self.make_section(3, "Peso dei file", "peso")
         gwi = ttk.Frame(gw)
         gwi.pack(anchor="w")
         self.per_file = tk.BooleanVar(value=False)
@@ -1726,7 +1764,7 @@ class App:
             anchor="w", padx=10, pady=(0, 8))
 
         # --- salvataggio
-        go = self.make_section(3, "Salvataggio", "salva")
+        go = self.make_section(4, "Salvataggio", "salva")
         self.fmt_pixel_values = [ORIGINAL] + [f[0] for f in OUT_FORMATS]
         self.fmt_weight_values = [f[0] for f in LOSSY_FORMATS]
         self.fmt_pixel = ORIGINAL
@@ -1764,18 +1802,24 @@ class App:
 
         # --- avanzamento e comandi
         self.progress = ttk.Progressbar(root, mode="determinate")
-        self.progress.grid(row=4, column=0, sticky="ew", padx=10, pady=(10, 2))
+        self.progress.grid(row=5, column=0, sticky="ew", padx=10, pady=(10, 2))
         self.status = tk.StringVar(value="Pronto.")
-        ttk.Label(root, textvariable=self.status).grid(row=5, column=0, sticky="w", padx=10)
+        ttk.Label(root, textvariable=self.status).grid(row=6, column=0, sticky="w", padx=10)
 
         cf = ttk.Frame(root)
-        cf.grid(row=6, column=0, sticky="w", padx=10, pady=(6, 12))
+        cf.grid(row=7, column=0, sticky="w", padx=10, pady=(6, 12))
         self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
         self.btn_start.pack(side="left")
         self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
         self.btn_preview.pack(side="left", padx=8)
         self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=24, command=self.open_out, state="disabled")
         self.btn_open.pack(side="left")
+        self.btn_stop = tk.Button(cf, text="Ferma", width=14, relief="flat", bd=1, font=("Segoe UI", 9, "bold"),
+                                  command=self.stop, cursor="hand2")
+        self.btn_stop.pack(side="left", padx=(8, 0), ipady=2)
+        self.set_stop_button(False)
+        root.protocol("WM_DELETE_WINDOW", self.on_close)
+        root.after(100, self.bg_poll)
 
         self.update_state()
         self.out_hint.set("Se vuota: per ogni cartella se ne crea una nuova accanto, con lo stesso nome seguito da "
@@ -1806,6 +1850,16 @@ class App:
             webbrowser.open(RELEASES_URL + "/latest")
 
     # --- sezioni con barra laterale colorata
+    def make_ia_section(self, row):
+        """Sezione dell'IA: intestazione e contorno viola, sfondo lavanda pieno (si distingue subito dalle altre)."""
+        outer = tk.Frame(self.root, bg=IA_COLORS["viola"], bd=0)
+        outer.grid(row=row, column=0, sticky="ew", padx=10, pady=4)
+        tk.Label(outer, text="Ingrandimento e miglioramento con l'IA   (facoltativo)", bg=IA_COLORS["viola"], fg="#ffffff",
+                 font=("Segoe UI", 10, "bold"), anchor="w", padx=10, pady=3).pack(fill="x")
+        body = tk.Frame(outer, bg=IA_COLORS["fondo"])
+        body.pack(fill="both", expand=True, padx=2, pady=(0, 2))
+        return body
+
     def make_section(self, row, title, key):
         """Crea una sezione con la barra colorata a sinistra e restituisce il contenitore dei controlli."""
         outer = ttk.Frame(self.root)
@@ -2210,16 +2264,71 @@ class App:
                 pass
         it["n"], it["size"] = len(files), size
 
+    def start_scan(self, its):
+        """Conta le immagini delle cartelle in secondo piano: la finestra resta libera anche con cartelle enormi."""
+        todo = []
+        for it in its:
+            if it["kind"] != "folder":
+                continue
+            it["scan_id"] = it.get("scan_id", 0) + 1
+            it["scanning"] = True
+            todo.append((it, it["scan_id"], it["path"], self.folder_exclude(it["path"])))
+        if not todo:
+            return
+        rec = self.recursive.get()
+
+        def run():
+            for it, sid, path, excl in todo:
+                res = (0, 0, False)
+                try:
+                    if not os.path.isdir(path):
+                        res = (0, 0, True)
+                    elif it.get("scan_id") == sid:
+                        files = scan_folder(path, rec, excl)
+                        size = 0
+                        for f in files:
+                            if it.get("scan_id") != sid:  # voce tolta o ricalcolata: si smette
+                                break
+                            try:
+                                size += os.path.getsize(f)
+                            except OSError:
+                                pass
+                        res = (len(files), size, False)
+                except Exception:
+                    pass
+                self.bgq.put(("scan", it, sid) + res)
+
+        threading.Thread(target=run, daemon=True).start()
+
     def refresh_folders(self):
         """Ricalcola le cartelle (per esempio dopo aver cambiato 'Includi le sottocartelle')."""
-        for it in self.items:
-            if it["kind"] == "folder":
-                self.scan_item(it)
+        self.start_scan(self.items)
         self.update_info()
+
+    def bg_poll(self):
+        """Raccoglie i risultati dei lavori in secondo piano (scansione delle cartelle, preparazione dell'anteprima)."""
+        changed = False
+        try:
+            while True:
+                ev = self.bgq.get_nowait()
+                if ev[0] == "scan":
+                    _, it, sid, n, size, missing = ev
+                    if it.get("scan_id") == sid:
+                        it["n"], it["size"], it["missing"], it["scanning"] = n, size, missing, False
+                        changed = True
+                elif ev[0] == "preview":
+                    self.on_preview_data(*ev[1:])
+        except queue.Empty:
+            pass
+        if changed:
+            self.update_info()
+        self.root.after(100, self.bg_poll)
 
     def item_text(self, it):
         if it["kind"] == "file":
             return it["path"]
+        if it.get("scanning"):
+            return "Cartella:  %s   —  scansione in corso…" % it["path"]
         if it.get("missing"):
             return "Cartella:  %s   —  non trovata" % it["path"]
         n = it["n"]
@@ -2241,8 +2350,9 @@ class App:
         n = sum(it["n"] for it in self.items)
         size = sum(it["size"] for it in self.items)
         self.stats = (n, size)
-        self.chk_rec.configure(state="normal" if nf else "disabled")
-        self.chk_tree.configure(state="normal" if nf and self.recursive.get() else "disabled")
+        free = not self.locked
+        self.chk_rec.configure(state="normal" if nf and free else "disabled")
+        self.chk_tree.configure(state="normal" if nf and free and self.recursive.get() else "disabled")
         if not self.items:
             self.files_info.set("Nessuna immagine o cartella nell'elenco.")
         else:
@@ -2253,11 +2363,17 @@ class App:
                 parts.append("1 immagine" if ni == 1 else "%d immagini" % ni)
             self.files_info.set("%s nell'elenco  ·  %s in tutto  ·  peso complessivo attuale: %s" % (
                 " e ".join(parts), "1 immagine" if n == 1 else "%d immagini" % n, fmt_size(size)))
+            if any(it.get("scanning") for it in self.items):
+                self.files_info.set(self.files_info.get() + "  ·  scansione in corso…")
         self.update_summary_hint()
 
     def add_paths(self, paths):
         """Aggiunge all'elenco immagini e cartelle (anche mescolate, ad esempio trascinate da Esplora risorse)."""
+        if self.locked:
+            self.status.set("L'elenco è bloccato mentre il programma lavora: usa Ferma per modificarlo.")
+            return
         known = {(it["kind"], os.path.normcase(it["path"])) for it in self.items}
+        new_folders = []
         for p in paths:
             p = os.path.normpath(p)
             if os.path.isdir(p):
@@ -2271,8 +2387,12 @@ class App:
                 continue
             known.add(key)
             it = {"kind": kind, "path": p, "n": 0, "size": 0}
-            self.scan_item(it)
+            if kind == "file":
+                self.scan_item(it)
+            else:
+                new_folders.append(it)
             self.items.append(it)
+        self.start_scan(new_folders)
         self.update_info()
 
     def add_files(self):
@@ -2294,11 +2414,18 @@ class App:
             self.add_paths([d])
 
     def remove_selected(self):
+        if self.locked:
+            return
         for i in reversed(self.listbox.curselection()):
+            self.items[i]["scan_id"] = -1
             del self.items[i]
         self.update_info()
 
     def clear(self):
+        if self.locked:
+            return
+        for it in self.items:
+            it["scan_id"] = -1
         self.items.clear()
         self.update_info()
 
@@ -2340,14 +2467,11 @@ class App:
         self.lbl_ai_s.configure(state="normal" if ai else "disabled")
         self.lbl_ai_l.configure(state="normal" if ai else "disabled")
         if not ai:
-            self.ai_hint.set("")
-            self.lbl_ai_hint.grid_remove()
+            self.ai_hint.set("Seleziona \"Usa l'IA\" per ingrandire o migliorare la qualità di immagini e screenshot.")
         elif resize:
-            self.lbl_ai_hint.grid()
             self.ai_hint.set("Vengono ingrandite con l'IA solo le immagini che diventano più grandi dell'originale; "
                              "le altre si ridimensionano come sempre.")
         else:
-            self.lbl_ai_hint.grid()
             if self.ai_factor.get().startswith("1"):
                 self.ai_hint.set("Le immagini restano della stessa misura: l'IA toglie sgranatura e artefatti e ne "
                                  "migliora la nitidezza. Su foto già nitide il miglioramento è poco visibile.")
@@ -2390,20 +2514,73 @@ class App:
                 w.grid_remove()
 
     # --- elaborazione
-    def build_jobs(self):
-        """Restituisce l'elenco (immagine, cartella di destinazione) oppure None se manca qualcosa."""
+    def check_items(self):
+        """Controlla che l'elenco non sia vuoto e che le cartelle esistano ancora (senza scandirle)."""
         if not self.items:
             messagebox.showinfo(APP_NAME, "Aggiungi almeno un'immagine o una cartella all'elenco.")
-            return None
+            return False
         missing = [it["path"] for it in self.items if it["kind"] == "folder" and not os.path.isdir(it["path"])]
         if missing:
             messagebox.showinfo(APP_NAME, "Questa cartella non esiste più:\n%s\n\nRimuovila dall'elenco." % missing[0])
-            return None
-        jobs = make_jobs(self.items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get())
-        if not jobs:
-            messagebox.showinfo(APP_NAME, "Nell'elenco non ci sono immagini da elaborare.")
-            return None
-        return jobs
+            return False
+        return True
+
+    # --- lavoro in corso: Ferma, blocco dell'elenco, chiusura
+    def set_stop_button(self, on):
+        if on:
+            self.btn_stop.configure(state="normal", bg="#b3261e", fg="#ffffff", activebackground="#8c1c15",
+                                    activeforeground="#ffffff")
+        else:
+            self.btn_stop.configure(state="disabled", bg="#e3d3d1", disabledforeground="#9a8a88")
+
+    def begin_work(self, running):
+        """Inizia un lavoro lungo: elenco bloccato, Ferma attivo."""
+        self.stop_ev.clear()
+        self.stopped_n = None
+        if running:
+            self.running = True
+        else:
+            self.busy = True
+        self.locked = True
+        for b in self.list_buttons:
+            b.configure(state="disabled")
+        self.btn_start.configure(state="disabled")
+        self.btn_preview.configure(state="disabled")
+        self.btn_open.configure(state="disabled")
+        self.set_stop_button(True)
+        self.update_info()
+
+    def end_work(self):
+        self.running = False
+        self.busy = False
+        self.locked = False
+        for b in self.list_buttons:
+            b.configure(state="normal")
+        self.btn_start.configure(state="normal")
+        self.btn_preview.configure(state="normal")
+        self.set_stop_button(False)
+        self.update_info()
+
+    def stop(self):
+        if not (self.running or self.busy):
+            return
+        self.stop_ev.set()
+        self.btn_stop.configure(state="disabled")
+        self.status.set("Interruzione in corso...")
+
+    def _ai_check(self):
+        """Controllo di stop per l'IA (viene chiamato a ogni tassello dell'immagine)."""
+        if self.stop_ev.is_set():
+            raise Cancelled()
+        return False
+
+    def on_close(self):
+        if self.running or self.busy:
+            if not messagebox.askyesno(APP_NAME, "C'è un'elaborazione in corso.\n\nVuoi fermarla e chiudere il programma?\n"
+                                                 "Le immagini già salvate restano dove sono."):
+                return
+            self.stop_ev.set()
+        self.root.destroy()
 
     def collect_settings(self, silent=False):
         """Legge le impostazioni dalla finestra. Restituisce None se mancano dati o sono sbagliati
@@ -2508,53 +2685,96 @@ class App:
         return True
 
     def start(self):
-        if self.running:
+        if self.running or self.busy:
             return
         settings = self.collect_settings()
         if settings is None:
             return
-        jobs = self.build_jobs()
-        if not jobs:
+        if not self.check_items():
             return
         if not self.ai_ready(settings):
             return
-        self.running = True
-        self.btn_start.configure(state="disabled")
-        self.btn_open.configure(state="disabled")
-        self.progress.configure(maximum=len(jobs), value=0)
-        threading.Thread(target=self.worker, args=(jobs, settings), daemon=True).start()
+        self.begin_work(True)
+        self.progress.configure(maximum=1, value=0)
+        self.status.set("Ricerca delle immagini...")
+        settings = dict(settings, _stop=self.stop_ev.is_set, _ai_cancel=self._ai_check)
+        items = [dict(it) for it in self.items]
+        args = (items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get(), settings)
+        threading.Thread(target=self.worker, args=args, daemon=True).start()
         self.root.after(100, self.poll)
 
     def open_preview(self):
-        """Apre l'anteprima della qualità per le immagini dell'elenco."""
+        """Apre l'anteprima della qualità per le immagini dell'elenco (l'elenco si prepara in secondo piano)."""
+        if self.running or self.busy:
+            return
         settings = self.collect_settings()
         if settings is None:
             return
-        jobs = self.build_jobs()
-        if not jobs:
+        if not self.check_items():
             return
         if not self.ai_ready(settings):
             return
+        self.begin_work(False)
+        self.status.set("Preparazione dell'anteprima...")
+        items = [dict(it) for it in self.items]
+        out, rec, keep = self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get()
+
+        def run():
+            try:
+                jobs = make_jobs(items, out, rec, keep, self.stop_ev.is_set)
+                sizes = {}
+                for j in jobs:
+                    if self.stop_ev.is_set():
+                        raise Cancelled()
+                    try:
+                        sizes[j[0]] = os.path.getsize(j[0])
+                    except OSError:
+                        sizes[j[0]] = 0
+                self.bgq.put(("preview", jobs, sizes, settings, None))
+            except Cancelled:
+                self.bgq.put(("preview", None, None, None, "stop"))
+            except Exception as e:
+                self.bgq.put(("preview", None, None, None, str(e)))
+
+        threading.Thread(target=run, daemon=True).start()
+
+    def on_preview_data(self, jobs, sizes, settings, err):
+        self.end_work()
+        if err == "stop":
+            self.status.set("Preparazione dell'anteprima annullata.")
+            return
+        if err:
+            self.status.set("Pronto.")
+            messagebox.showwarning(APP_NAME, "Non è stato possibile preparare l'anteprima: %s" % err)
+            return
+        if not jobs:
+            self.status.set("Pronto.")
+            messagebox.showinfo(APP_NAME, "Nell'elenco non ci sono immagini da elaborare.")
+            return
+        self.status.set("Pronto.")
         if self.preview is not None:
             self.preview.close()
-        paths = [j[0] for j in jobs]
-        sizes = {}
-        for p in paths:
-            try:
-                sizes[p] = os.path.getsize(p)
-            except OSError:
-                sizes[p] = 0
-        self.preview = PreviewWindow(self, paths, settings, sizes)
+        self.preview = PreviewWindow(self, [j[0] for j in jobs], settings, sizes)
 
-    def worker(self, jobs, settings):
+    def worker(self, items, user_out, recursive, keep_tree, settings):
+        prog = [0]
+        stopped = False
         try:
-            result = process_all(jobs, settings, lambda k, v: self.queue.put((k, v)))
+            jobs = make_jobs(items, user_out, recursive, keep_tree, self.stop_ev.is_set)
+            if not jobs:
+                result = (0, ["Nessuna immagine salvata. Nell'elenco non ci sono immagini da elaborare."], "", None)
+            else:
+                result = process_all(jobs, settings, lambda k, v: self.queue.put((k, v)), None, prog)
+        except Cancelled:
+            stopped = True
+            result = (prog[0], [], "", None)
         except Exception as e:
             result = (0, ["Nessuna immagine salvata. %s" % e], "", None)
         finally:
             ia.svuota_memoria()  # le immagini ingrandite tenute da parte non servono più
+        if stopped:
+            self.queue.put(("stopped", result[0]))
         self.queue.put(("done", result))
-
 
     def poll(self):
         try:
@@ -2568,6 +2788,8 @@ class App:
                     self.progress.configure(maximum=max(1, val), value=0)
                 elif kind == "out":
                     self.last_out = val
+                elif kind == "stopped":
+                    self.stopped_n = val
                 elif kind == "done":
                     self.finish(*val)
                     return
@@ -2576,10 +2798,14 @@ class App:
         self.root.after(100, self.poll)
 
     def finish(self, ok, errors, info="", min_quality=None, warnings=None):
-        self.running = False
-        self.btn_start.configure(state="normal")
+        self.end_work()
         if self.last_out:
             self.btn_open.configure(state="normal")
+        if self.stopped_n is not None:
+            n, self.stopped_n = self.stopped_n, None
+            self.status.set("Fermato: %s." % ("nessuna immagine salvata" if n == 0 else
+                                              "1 immagine salvata" if n == 1 else "%d immagini salvate" % n))
+            return
         saved = "1 immagine salvata" if ok == 1 else "%d immagini salvate" % ok
         if info:
             saved += " (%s)" % info
