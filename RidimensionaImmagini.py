@@ -30,10 +30,10 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps, ImageTk, features
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.18.1 beta"
+APP_VERSION = "0.19 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,17 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.18.1 beta - 17 dicembre 2026
+CHANGELOG = """## 0.19 beta - 22 dicembre 2026
+- Profili: in alto puoi salvare le impostazioni con un nome ("Salva come...") e richiamarle quando vuoi; le ultime impostazioni usate vengono ricordate all'avvio.
+- Se nella destinazione esistono già dei file con lo stesso nome, il programma chiede una volta sola: sostituire tutti, tenere entrambi (aggiunge _1) o annullare.
+- Controlli prima di iniziare: avviso se il suffisso o il nuovo nome contengono caratteri non ammessi; le immagini con un risultato di oltre 150 megapixel vengono saltate con un messaggio chiaro.
+- "Apri cartella di uscita" apre la cartella comune quando i risultati sono in più destinazioni.
+- Tempo rimasto stimato durante il lavoro; alla fine, se la finestra non è in primo piano, un suono e il lampeggio sulla barra delle applicazioni.
+- Nome dei file: originale + suffisso, nuovo nome + numero (viaggio_001) oppure data di scatto + numero (2026-08-14_001).
+- "Conserva i dati della foto" (data di scatto, fotocamera) e, a parte, la posizione GPS: di base restano tolti, come prima.
+- "Correggi la rotazione delle foto" (attiva di base) e "Rendi più nitide quelle rimpicciolite" (Leggera / Media / Forte), valide anche nell'anteprima e con i limiti di peso.
+
+## 0.18.1 beta - 17 dicembre 2026
 - Durante l'elaborazione i nomi di file troppo lunghi, mostrati nella riga di stato, vengono accorciati al centro (inizio…fine) e non allargano più la finestra. Lo stesso nell'anteprima.
 
 ## 0.18 beta - 17 dicembre 2026
@@ -749,6 +759,12 @@ Le modalità di ridimensionamento sono tre:
 - Deforma alle dimensioni esatte: l'immagine viene stirata o schiacciata fino alle misure indicate. Le proporzioni possono cambiare.
 Nella modalità "Adatta" puoi mettere 0 in uno dei due campi: quel lato viene calcolato in automatico. Esempio: larghezza 800 e altezza 0 porta tutte le immagini a 800 pixel di larghezza.
 L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
+- Correggi la rotazione delle foto: raddrizza le foto scattate col telefono secondo l'orientamento registrato dalla fotocamera (attiva di base). Toglila solo se un'immagine risulta girata male.
+- Rendi più nitide quelle rimpicciolite: dopo la riduzione dei pixel le immagini perdono un po' di definizione; questo passaggio la recupera. Scegli il livello Leggera (consigliato), Media o Forte. Agisce solo sulle immagini che diventano più piccole, e anche nell'anteprima e con i limiti di peso.
+- Se il risultato supera i 150 megapixel (per esempio 20000 × 10000 px), quell'immagine viene saltata con un avviso: sarebbe troppo grande per il computer.
+
+# Profili
+In alto, "Salva come..." memorizza con un nome tutte le impostazioni (dimensioni, peso, formato, qualità, nome dei file, nitidezza, dati della foto: non l'elenco né la cartella di destinazione). Scegli un profilo dall'elenco per riapplicarlo, "Elimina" lo cancella. Le ultime impostazioni usate vengono ricordate da sole alla riapertura.
 
 # 3. Peso dei file
 Qui decidi se le nuove immagini devono rispettare un peso massimo. Le due caselle si possono usare da sole o insieme, e si combinano con qualsiasi scelta della sezione 2.
@@ -782,8 +798,13 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - Con i limiti di peso si può scegliere solo fra i formati compressi: JPEG, WebP, AVIF e HEIC.
 - Qualità: da 1 a 100; stabilisce quanto vengono compressi i file JPEG, WebP, AVIF e HEIC. Tra 80 e 90 si ottiene un buon compromesso fra qualità e peso. La casella compare solo quando serve: con i limiti di peso la qualità viene scelta in automatico, mentre i formati senza perdita (PNG, TIFF, BMP, GIF, JPEG 2000, TGA) non la usano.
 - Cartella: dove salvare le nuove immagini. Se la lasci vuota, vale quanto descritto al punto 1.
-- Suffisso: testo aggiunto al nome delle nuove immagini (es. "vacanze.jpg" diventa "vacanze_ridimensionata.jpg"). Puoi lasciarlo vuoto: anche in quel caso le immagini originali non vengono mai sovrascritte.
-Attenzione: se nella cartella di destinazione esiste già un file con lo stesso nome, viene sostituito.
+- Nome dei file, tre possibilità:
+  - Originale + suffisso: testo aggiunto al nome (es. "vacanze.jpg" diventa "vacanze_ridimensionata.jpg"). Puoi lasciarlo vuoto: se la destinazione è la stessa cartella dell'originale, l'originale non viene mai sovrascritto.
+  - Nuovo nome + numero: tutte le immagini prendono un nome nuovo con numero progressivo di almeno tre cifre, nell'ordine dell'elenco (es. "viaggio_001.jpg", "viaggio_002.jpg").
+  - Data di scatto + numero: il nome è la data in cui è stata scattata la foto, con un numero per ogni giorno (es. "2026-08-14_001.jpg"). Se la foto non ha la data, si usa quella dell'ultima modifica del file.
+  I caratteri \\ / : * ? " < > | non si possono usare nei nomi: il programma avvisa prima di iniziare.
+- Conserva i dati della foto: di base data di scatto, fotocamera e simili vengono tolti dalle nuove immagini. Spuntando la casella restano (in JPEG, PNG e WebP); la posizione GPS resta solo se spunti anche "e la posizione GPS". Se stai per condividere le foto online, di solito conviene lasciare tutto tolto.
+- File già esistenti: se nella destinazione c'è già un file con lo stesso nome, il programma si ferma e chiede una volta sola, per tutto il lavoro: "Sostituisci tutti", "Tieni entrambi" (il nuovo file prende _1, _2... dopo il nome) o "Annulla".
 
 ## Quale formato scegliere?
 - JPEG: il più diffuso, adatto alle foto e accettato ovunque. Non conserva la trasparenza.
@@ -797,6 +818,7 @@ Nel dubbio, usa JPEG.
 # 5. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Con le cartelle grandi la ricerca delle immagini avviene in secondo piano: la finestra resta libera e compare "scansione in corso…".
+Durante il lavoro la riga di stato indica anche il tempo rimasto (stimato dopo le prime immagini). Alla fine, se la finestra non è in primo piano, senti un suono e il programma lampeggia sulla barra delle applicazioni.
 Per interrompere premi "Ferma" (rosso): il lavoro si ferma subito, le immagini già salvate restano e nessuna viene lasciata a metà. Durante il lavoro l'elenco è bloccato; si sblocca alla fine o con "Ferma".
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
@@ -836,7 +858,7 @@ Il programma installato si trova nella cartella personale (AppData\\Local\\Progr
 - La trasparenza viene mantenuta in PNG, WebP, AVIF, HEIC, TIFF, GIF, JPEG 2000 e TGA; in JPEG e BMP le parti trasparenti diventano bianche.
 - Delle immagini animate (GIF, WebP, APNG) viene salvato solo il primo fotogramma; dei file con più pagine (TIFF) solo la prima pagina.
 - Il profilo colore delle immagini viene conservato, quando il formato di destinazione lo permette.
-- I dati EXIF (data di scatto, fotocamera, posizione GPS) non vengono copiati nelle nuove immagini.
+- I dati EXIF (data di scatto, fotocamera, posizione GPS) di base non vengono copiati nelle nuove immagini: vedi "Conserva i dati della foto" nella sezione 4.
 - Le immagini a 16 bit per canale vengono salvate a 8 bit.
 """
 
@@ -900,8 +922,78 @@ def icc_matches(icc, mode):
     return (space == b"RGB " and mode in ("RGB", "RGBA")) or (space == b"GRAY" and mode in ("L", "LA"))
 
 
+SHARPEN_LEVELS = {"Leggera": (0.7, 45), "Media": (0.9, 85), "Forte": (1.1, 140)}   # (raggio, percentuale)
+MAX_RESULT_PIXELS = 150_000_000   # oltre circa 150 megapixel l'immagine risultante viene saltata
+
+
+def sharpen_img(im, level):
+    """Leggera nitidezza (maschera di contrasto): ridà un po' di definizione dopo il rimpicciolimento."""
+    if level not in SHARPEN_LEVELS or min(im.size) < 8:
+        return im
+    radius, percent = SHARPEN_LEVELS[level]
+    flt = ImageFilter.UnsharpMask(radius=radius, percent=percent, threshold=2)
+    if im.mode == "RGBA":
+        r_, g_, b_, a_ = im.split()
+        out = Image.merge("RGB", (r_, g_, b_)).filter(flt)
+        out.putalpha(a_)
+        return out
+    return im.filter(flt) if im.mode in ("RGB", "L") else im
+
+
+def photo_exif(im, rotated, keep_gps):
+    """Dati della foto da conservare (data, fotocamera, ecc.). L'orientamento è già applicato ai pixel.
+    La posizione GPS e le note del costruttore (grandi) restano fuori, tranne il GPS se richiesto."""
+    try:
+        ex = im.getexif()
+        if not len(ex):
+            return None
+        exif_ifd = ex.get_ifd(0x8769)
+        gps = ex.get_ifd(0x8825)
+        exif_ifd.pop(0x927C, None)      # MakerNote
+        if not keep_gps:
+            gps.clear()
+            ex.pop(0x8825, None)
+        if rotated:
+            ex[0x0112] = 1
+        ex.pop(0x02BC, None)
+        return ex
+    except Exception:
+        return None
+
+
+def photo_date(path):
+    """Data di scatto (aaaa-mm-gg) dai dati della foto; se manca, la data di modifica del file."""
+    try:
+        with Image.open(path) as im:
+            ex = im.getexif()
+            d = ex.get_ifd(0x8769).get(0x9003) or ex.get(0x0132)
+        m = re.match(r"(\d{4})[:\-](\d{2})[:\-](\d{2})", str(d or ""))
+        if m and m.group(1) != "0000":
+            return "%s-%s-%s" % m.groups()
+    except Exception:
+        pass
+    try:
+        return time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(path)))
+    except OSError:
+        return "senza-data"
+
+
+INVALID_NAME_CHARS = '\\/:*?"<>|'
+
+
+def invalid_name_text(text):
+    """Restituisce il primo carattere non valido in un nome di file, oppure None."""
+    for ch in text:
+        if ch in INVALID_NAME_CHARS or ord(ch) < 32:
+            return ch
+    if text.endswith((" ", ".")):
+        return text[-1]
+    return None
+
+
 def encode(img, fmt, quality, icc=None):
     """Codifica l'immagine nel formato richiesto e restituisce i byte."""
+    exif = img.info.get("exif_out")
     if not OUT_BY_FMT[fmt][4]:
         img = flatten_on_white(img)
     kw = {}
@@ -919,6 +1011,8 @@ def encode(img, fmt, quality, icc=None):
         img = img.convert("RGBA") if img.mode == "RGBA" else img.convert("RGB")
     if fmt in ("JPEG", "PNG", "WEBP", "TIFF", "AVIF", "HEIF", "JPEG2000") and icc_matches(icc, img.mode):
         kw["icc_profile"] = icc
+    if exif is not None and fmt in ("JPEG", "PNG", "WEBP"):
+        kw["exif"] = exif
     buf = io.BytesIO()
     img.save(buf, fmt, **kw)
     return buf.getvalue()
@@ -942,18 +1036,60 @@ def friendly_error(e):
     return str(e) or e.__class__.__name__
 
 
-def output_path(src, out_dir, suffix, ext, used=None):
-    base = os.path.splitext(os.path.basename(src))[0] + suffix
+def output_path(src, out_dir, suffix, ext, used=None, name=None, conflict=None):
+    """Percorso del nuovo file. name: nome completo già deciso (nuovo nome o data), senza suffisso.
+    conflict: funzione chiamata se nella destinazione esiste già un file con lo stesso nome; restituisce
+    "replace" (sostituisci) oppure "both" (tieni entrambi, aggiungendo _1, _2...)."""
+    base = (name if name is not None else os.path.splitext(os.path.basename(src))[0] + suffix)
     out = os.path.join(out_dir, base + ext)
     k = 1
+
+    def taken(path):
+        key = os.path.normcase(os.path.abspath(path))
+        return key == os.path.normcase(os.path.abspath(src)) or (used is not None and key in used)
+
     # mai sovrascrivere l'originale né un altro file creato nella stessa elaborazione
-    while (os.path.normcase(os.path.abspath(out)) == os.path.normcase(os.path.abspath(src))
-           or (used is not None and os.path.normcase(os.path.abspath(out)) in used)):
+    while taken(out):
         out = os.path.join(out_dir, "%s_%d%s" % (base, k, ext))
         k += 1
+    if conflict is not None and os.path.exists(out):
+        if conflict(out) == "both":
+            while taken(out) or os.path.exists(out):
+                out = os.path.join(out_dir, "%s_%d%s" % (base, k, ext))
+                k += 1
     if used is not None:
         used.add(os.path.normcase(os.path.abspath(out)))
     return out
+
+
+def common_dir(dirs):
+    """Cartella che contiene tutte le destinazioni (se è una sola, è quella)."""
+    dirs = [d for d in dirs if d]
+    if not dirs:
+        return ""
+    try:
+        return os.path.commonpath(dirs) if len(dirs) > 1 else dirs[0]
+    except ValueError:  # dischi diversi: si indica l'ultima
+        return dirs[-1]
+
+
+def make_names(jobs, s):
+    """Nuovi nomi (senza estensione) per le modalità "nuovo nome + numero" e "data di scatto + numero".
+    Con "originale + suffisso" restituisce un dizionario vuoto. La numerazione segue l'ordine dell'elenco."""
+    mode = s.get("name_mode", "suffix")
+    names = {}
+    if mode == "new":
+        digits = max(3, len(str(len(jobs))))
+        for i, (path, _) in enumerate(jobs, 1):
+            names[path] = "%s%s" % (s.get("new_name", ""), str(i).zfill(digits))
+    elif mode == "date":
+        count = {}
+        digits = max(3, len(str(len(jobs))))
+        for path, _ in jobs:
+            d = photo_date(path)
+            count[d] = count.get(d, 0) + 1
+            names[path] = "%s_%s" % (d, str(count[d]).zfill(digits))
+    return names
 
 
 def write_file(path, data):
@@ -1007,9 +1143,11 @@ def _plan_dims(W, H, s):
     return W, H, (0, 0, W, H)
 
 
-def _oriented_size(im):
+def _oriented_size(im, rotate=True):
     """Dimensioni dell'immagine dopo la correzione della rotazione indicata nell'EXIF."""
     raw_w, raw_h = im.size
+    if not rotate:
+        return raw_w, raw_h
     try:
         orient = im.getexif().get(0x0112, 1)
     except Exception:
@@ -1020,7 +1158,7 @@ def _oriented_size(im):
 def target_size(path, s):
     """Dimensioni finali in pixel (alla scala 1), leggendo solo l'intestazione del file."""
     with Image.open(path) as im:
-        w, h, _ = _plan_dims(*_oriented_size(im), s)
+        w, h, _ = _plan_dims(*_oriented_size(im, s.get("rotate", True)), s)
     return w, h
 
 
@@ -1034,37 +1172,52 @@ def load_base(path, s, scale=1.0):
         if getattr(im, "n_frames", 1) > 1:
             im.seek(0)
         raw_w, raw_h = im.size
-        W, H = _oriented_size(im)
+        rot = s.get("rotate", True)
+        W, H = _oriented_size(im, rot)
         w, h, box = _plan_dims(W, H, s)
+        if w * h > MAX_RESULT_PIXELS:
+            raise ValueError("il risultato sarebbe troppo grande (%d megapixel): immagine saltata" % round(w * h / 1e6))
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
         f = max(tw / (box[2] - box[0]), th / (box[3] - box[1]))  # pixel finali per pixel sorgente
+        exif_out = photo_exif(im, rot, s.get("keep_gps")) if s.get("keep_meta") else None
         if f <= 0.5 and im.format in ("JPEG", "MPO"):
             im.draft(None, (math.ceil(raw_w * f), math.ceil(raw_h * f)))
         dec_w, dec_h = im.size  # dimensioni effettivamente decodificate (prima della rotazione)
-        im = ImageOps.exif_transpose(im)  # corregge la rotazione delle foto
+        if rot:
+            im = ImageOps.exif_transpose(im)  # corregge la rotazione delle foto
         im.load()
     im = normalize(im)
 
     # Dimensioni piene reali dopo la rotazione effettiva (che può differire da quanto letto nell'EXIF)
-    swapped = im.size == (dec_h, dec_w) and dec_w != dec_h
+    swapped = rot and im.size == (dec_h, dec_w) and dec_w != dec_h
     full = (raw_h, raw_w) if swapped else (raw_w, raw_h)
     if full != (W, H):
         w, h, box = _plan_dims(full[0], full[1], s)
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
     # Scala separata per larghezza e altezza: la decodifica ridotta arrotonda per eccesso
     kx, ky = full[0] / im.width, full[1] / im.height
+    f = max(tw / max(1.0, box[2] - box[0]), th / max(1.0, box[3] - box[1]))
     box = (max(0.0, box[0] / kx), max(0.0, box[1] / ky),
            min(float(im.width), box[2] / kx), min(float(im.height), box[3] / ky))
     if (tw, th) != im.size or box != (0, 0, im.width, im.height):
         im = im.resize((tw, th), LANCZOS, box=box)
+    if s.get("sharpen") and f < 0.999:  # nitidezza solo quando l'immagine diventa più piccola
+        im = sharpen_img(im, s["sharpen"])
+    if exif_out is not None:
+        im.info["exif_out"] = exif_out
     return im, icc, fmt, scale
 
 
-def encode_level(base, scale, quality, fmt):
+def encode_level(base, scale, quality, fmt, sharpen=None):
     img, icc, _, s0 = base
     if scale < s0 * 0.999:
         r = scale / s0
+        ex = img.info.get("exif_out")
         img = img.resize((max(1, round(img.width * r)), max(1, round(img.height * r))), LANCZOS)
+        if sharpen:
+            img = sharpen_img(img, sharpen)
+        if ex is not None:
+            img.info["exif_out"] = ex
     return encode(img, fmt, quality, icc)
 
 
@@ -1157,7 +1310,15 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             if stop():
                 raise Cancelled()
             _report(kind, val)
+    names = make_names(jobs, s) if plan is None else {}
+    conflict = s.get("_conflict") if plan is None else None
+    out_dirs = set()
     stato = ["Elaborazione"]
+
+    def out_for(path, out_dir, ext):
+        out_dirs.add(out_dir)
+        return output_path(path, out_dir, s["suffix"], ext, used, names.get(path), conflict)
+
     def fail(path, e):
         errors.append("%s: %s" % (os.path.basename(path), friendly_error(e)))
 
@@ -1176,10 +1337,10 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
                 if plan is not None:
                     plan[path] = (len(data), 1.0, s["quality"], fmt)
                 else:
-                    write_file(output_path(path, out_dir, s["suffix"], OUT_BY_FMT[fmt][2], used), data)
+                    write_file(out_for(path, out_dir, OUT_BY_FMT[fmt][2]), data)
                 written += 1
                 prog[0] = written
-                report("out", out_dir)
+                report("out", common_dir(out_dirs))
             except Exception as e:
                 fail(path, e)
             report("progress", i)
@@ -1212,7 +1373,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
 
     def enc(path, idx):
         sc, q = ladder[idx]
-        return encode_level(base_of(path, sc), sc, q, fmt)
+        return encode_level(base_of(path, sc), sc, q, fmt, s.get("sharpen"))
 
     # 1) analisi rapida: su un'anteprima ridotta si misura quanto pesa ogni immagine alle varie qualità
     est = {}
@@ -1224,6 +1385,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             w, h = target_size(path, s)
             ps = min(1.0, math.sqrt(PREVIEW_PIXELS / (w * h)))
             prev, icc, _, _ = load_base(path, s, ps)
+            prev.info.pop("exif_out", None)  # i dati della foto non entrano nelle stime
             small = prev.resize((max(1, prev.width // 2), max(1, prev.height // 2)), LANCZOS)
             pix, pix_s = prev.width * prev.height, small.width * small.height
             probes = []
@@ -1292,11 +1454,11 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
                     if plan is not None:
                         plan[path] = (len(memo[best][1]), ladder[best][0], ladder[best][1], fmt)
                     else:
-                        write_file(output_path(path, out_dir, s["suffix"], ext, used), memo[best][1])
+                        write_file(out_for(path, out_dir, ext), memo[best][1])
                     written += 1
                     prog[0] = written
                     levels.append(ladder[best])
-                    report("out", out_dir)
+                    report("out", common_dir(out_dirs))
             except Exception as e:
                 fail(path, e)
                 valid.remove(job)
@@ -1388,11 +1550,11 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             if plan is not None:
                 plan[path] = (len(data), ladder[idx][0], ladder[idx][1], fmt)
             else:
-                write_file(output_path(path, out_dir, s["suffix"], ext, used), data)
+                write_file(out_for(path, out_dir, ext), data)
             total += len(data)
             written += 1
             prog[0] = written
-            report("out", out_dir)
+            report("out", common_dir(out_dirs))
         except Exception as e:
             fail(path, e)
         report("progress", i)
@@ -1429,12 +1591,13 @@ def compute_plan(paths, s, sizes, report=lambda kind, val: None):
     return plan, errors
 
 
-def load_full(path):
+def load_full(path, rotate=True):
     """Immagine originale a piena risoluzione, già raddrizzata, in RGB."""
     with Image.open(path) as im:
         if getattr(im, "n_frames", 1) > 1:
             im.seek(0)
-        im = ImageOps.exif_transpose(im)
+        if rotate:
+            im = ImageOps.exif_transpose(im)
         im.load()
     return flatten_on_white(normalize(im)).convert("RGB")
 
@@ -1446,7 +1609,7 @@ def render_result(path, s, entry):
         base = load_base(path, s, min(1.0, scale * 1.25))
     else:
         base = load_base(path, s)
-    data = encode_level(base, scale, quality, fmt)
+    data = encode_level(base, scale, quality, fmt, s.get("sharpen"))
     with Image.open(io.BytesIO(data)) as im:
         im.load()
         res = flatten_on_white(normalize(im)).convert("RGB")
@@ -1455,7 +1618,7 @@ def render_result(path, s, entry):
 
 def build_view(path, s, entry):
     """Originale, risultato e riquadro dell'originale che resta nel risultato."""
-    orig = load_full(path)
+    orig = load_full(path, s.get("rotate", True))
     res, size = render_result(path, s, entry)
     box = _plan_dims(orig.width, orig.height, s)[2]
     return orig, res, box, size
@@ -1560,6 +1723,8 @@ class App:
         self.stop_ev = threading.Event()
         self.bgq = queue.Queue()
         self.stopped_n = None
+        self.conflict_choice = None
+        self.eta_on, self.eta_t0, self.eta_done, self.eta_max = False, 0.0, 0, 1
         self.list_buttons = []
         self.help_win = None
         self.changelog_win = None
@@ -1598,9 +1763,21 @@ class App:
         root.config(menu=menubar)
         root.bind("<F1>", lambda e: self.show_help())
 
+        # --- profili salvati
+        pf = ttk.Frame(root)
+        pf.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 0))
+        ttk.Label(pf, text="Profilo:").pack(side="left")
+        self.profile = tk.StringVar()
+        self.cmb_profile = ttk.Combobox(pf, textvariable=self.profile, state="readonly", width=28)
+        self.cmb_profile.pack(side="left", padx=6)
+        self.cmb_profile.bind("<<ComboboxSelected>>", lambda e: self.load_profile())
+        ttk.Button(pf, text="Salva come...", command=self.save_profile).pack(side="left", padx=2)
+        ttk.Button(pf, text="Elimina", command=self.delete_profile).pack(side="left", padx=2)
+        ttk.Label(pf, text="Le ultime impostazioni usate vengono ricordate.", foreground="#666").pack(side="right")
+
         # --- elenco unico di immagini e cartelle
         top = ttk.Frame(root, padding=10)
-        top.grid(row=0, column=0, sticky="ew", padx=10, pady=(10, 4))
+        top.grid(row=1, column=0, sticky="ew", padx=10, pady=(4, 4))
         hint = "trascinale qui o usa i pulsanti" if HAS_DND else "usa i pulsanti a destra"
         ttk.Label(top, text="Immagini e cartelle da elaborare (%s):" % hint).grid(row=0, column=0, columnspan=2, sticky="w")
         lf = ttk.Frame(top)
@@ -1640,7 +1817,7 @@ class App:
             self.listbox.dnd_bind("<<Drop>>", lambda e: self.add_paths(root.tk.splitlist(e.data)))
 
         # --- dimensioni in pixel
-        gp = self.make_section(1, "Dimensioni in pixel", "pixel")
+        gp = self.make_section(2, "Dimensioni in pixel", "pixel")
         self.resize = tk.BooleanVar(value=False)
         ttk.Radiobutton(gp, text="Mantieni le dimensioni originali", variable=self.resize, value=False,
                         command=self.update_state).grid(row=0, column=0, columnspan=6, sticky="w", **pad)
@@ -1674,9 +1851,20 @@ class App:
         self.chk_noup = ttk.Checkbutton(gp, text="Non ingrandire le immagini piccole", variable=self.no_upscale)
         self.chk_noup.grid(row=3, column=1, columnspan=5, sticky="w", padx=(10, 0), pady=(0, 8))
         self.px_widgets = [lbl, sp_w, lbl2, sp_h, lbl3, lbl4]
+        self.rotate = tk.BooleanVar(value=True)
+        self.sharpen_on = tk.BooleanVar(value=True)
+        self.sharpen_level = tk.StringVar(value="Leggera")
+        sf = ttk.Frame(gp)
+        sf.grid(row=4, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(0, 8))
+        ttk.Checkbutton(sf, text="Correggi la rotazione delle foto", variable=self.rotate).pack(side="left", padx=(0, 24))
+        ttk.Checkbutton(sf, text="Rendi più nitide quelle rimpicciolite:", variable=self.sharpen_on,
+                        command=self.update_state).pack(side="left")
+        self.cmb_sharp = ttk.Combobox(sf, textvariable=self.sharpen_level, values=list(SHARPEN_LEVELS),
+                                      state="readonly", width=9)
+        self.cmb_sharp.pack(side="left", padx=6)
 
         # --- peso dei file
-        gw = self.make_section(2, "Peso dei file", "peso")
+        gw = self.make_section(3, "Peso dei file", "peso")
         gwi = ttk.Frame(gw)
         gwi.pack(anchor="w")
         self.per_file = tk.BooleanVar(value=False)
@@ -1708,7 +1896,7 @@ class App:
             anchor="w", padx=10, pady=(0, 8))
 
         # --- salvataggio
-        go = self.make_section(3, "Salvataggio", "salva")
+        go = self.make_section(4, "Salvataggio", "salva")
         self.fmt_pixel_values = [ORIGINAL] + [f[0] for f in OUT_FORMATS]
         self.fmt_weight_values = [f[0] for f in LOSSY_FORMATS]
         self.fmt_pixel = ORIGINAL
@@ -1739,19 +1927,47 @@ class App:
             row=2, column=1, columnspan=5, sticky="w")
 
         self.suffix = tk.StringVar(value="_ridimensionata")
-        ttk.Label(go, text="Suffisso:").grid(row=3, column=0, sticky="w", **pad)
-        ttk.Entry(go, textvariable=self.suffix, width=20).grid(row=3, column=1, sticky="w")
-        ttk.Label(go, text="(aggiunto al nome delle nuove immagini, può restare vuoto)", foreground="#555").grid(
-            row=3, column=2, columnspan=4, sticky="w", **pad)
+        self.name_mode = tk.StringVar(value="suffix")
+        self.new_name = tk.StringVar(value="foto_")
+        ttk.Label(go, text="Nome dei file:").grid(row=3, column=0, sticky="nw", **pad)
+        nf = ttk.Frame(go)
+        nf.grid(row=3, column=1, columnspan=5, sticky="w")
+        f1 = ttk.Frame(nf)
+        f1.pack(anchor="w")
+        ttk.Radiobutton(f1, text="Originale + suffisso:", variable=self.name_mode, value="suffix",
+                        command=self.update_state).pack(side="left")
+        self.ent_suffix = ttk.Entry(f1, textvariable=self.suffix, width=18)
+        self.ent_suffix.pack(side="left", padx=6)
+        ttk.Label(f1, text="(può restare vuoto)", foreground="#555").pack(side="left")
+        f2 = ttk.Frame(nf)
+        f2.pack(anchor="w", pady=(3, 0))
+        ttk.Radiobutton(f2, text="Nuovo nome + numero:", variable=self.name_mode, value="new",
+                        command=self.update_state).pack(side="left")
+        self.ent_newname = ttk.Entry(f2, textvariable=self.new_name, width=18)
+        self.ent_newname.pack(side="left", padx=6)
+        self.new_hint = tk.StringVar()
+        ttk.Label(f2, textvariable=self.new_hint, foreground="#555").pack(side="left")
+        f3 = ttk.Frame(nf)
+        f3.pack(anchor="w", pady=(3, 0))
+        ttk.Radiobutton(f3, text="Data di scatto + numero  (per esempio 2026-08-14_001.jpg)", variable=self.name_mode,
+                        value="date", command=self.update_state).pack(side="left")
+        self.keep_meta = tk.BooleanVar(value=False)
+        self.keep_gps = tk.BooleanVar(value=False)
+        mf = ttk.Frame(go)
+        mf.grid(row=4, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(6, 4))
+        ttk.Checkbutton(mf, text="Conserva i dati della foto (data di scatto, fotocamera)",
+                        variable=self.keep_meta, command=self.update_state).pack(side="left")
+        self.chk_gps = ttk.Checkbutton(mf, text="e la posizione GPS", variable=self.keep_gps)
+        self.chk_gps.pack(side="left", padx=(16, 0))
 
         # --- avanzamento e comandi
         self.progress = ttk.Progressbar(root, mode="determinate")
-        self.progress.grid(row=4, column=0, sticky="ew", padx=10, pady=(10, 2))
+        self.progress.grid(row=5, column=0, sticky="ew", padx=10, pady=(10, 2))
         self.status = tk.StringVar(value="Pronto.")
-        ttk.Label(root, textvariable=self.status, width=1, anchor="w").grid(row=5, column=0, sticky="ew", padx=10)  # width=1: il testo non allarga mai la finestra
+        ttk.Label(root, textvariable=self.status, width=1, anchor="w").grid(row=6, column=0, sticky="ew", padx=10)  # width=1: il testo non allarga mai la finestra
 
         cf = ttk.Frame(root)
-        cf.grid(row=6, column=0, sticky="w", padx=10, pady=(6, 12))
+        cf.grid(row=7, column=0, sticky="w", padx=10, pady=(6, 12))
         self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
         self.btn_start.pack(side="left")
         self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
@@ -1765,6 +1981,8 @@ class App:
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         root.after(100, self.bg_poll)
 
+        self.refresh_profiles()
+        self.apply_prefs(load_config().get("ultime"))
         self.update_state()
         self.out_hint.set("Se vuota: per ogni cartella se ne crea una nuova accanto, con lo stesso nome seguito da "
                           "'_ridimensionate'; le immagini singole vanno nella sottocartella 'ridimensionate' accanto agli originali.")
@@ -2198,6 +2416,175 @@ class App:
                 pass
         it["n"], it["size"] = len(files), size
 
+    # --- profili e ultime impostazioni
+    def prefs_vars(self):
+        return {"resize": self.resize, "width": self.width, "height": self.height, "mode": self.mode,
+                "no_upscale": self.no_upscale, "rotate": self.rotate, "sharpen_on": self.sharpen_on,
+                "sharpen_level": self.sharpen_level, "per_file": self.per_file, "max_kb": self.max_kb,
+                "total": self.total, "total_mb": self.total_mb, "allow_shrink": self.allow_shrink,
+                "quality": self.quality, "suffix": self.suffix, "name_mode": self.name_mode,
+                "new_name": self.new_name, "keep_meta": self.keep_meta, "keep_gps": self.keep_gps}
+
+    def get_prefs(self):
+        d = {}
+        for k, v in self.prefs_vars().items():
+            try:
+                d[k] = v.get()
+            except tk.TclError:
+                pass
+        d["format_pixel"], d["format_weight"] = self.fmt_pixel, self.fmt_weight
+        return d
+
+    def apply_prefs(self, d):
+        """Applica impostazioni salvate: i valori mancanti o non validi restano come sono."""
+        if not isinstance(d, dict):
+            return
+        for k, v in self.prefs_vars().items():
+            if k in d:
+                try:
+                    v.set(d[k])
+                except (tk.TclError, ValueError, TypeError):
+                    pass
+        if d.get("mode") not in self.modes:
+            self.mode.set(self.modes[0])
+        if self.sharpen_level.get() not in SHARPEN_LEVELS:
+            self.sharpen_level.set("Leggera")
+        if self.name_mode.get() not in ("suffix", "new", "date"):
+            self.name_mode.set("suffix")
+        if d.get("format_pixel") in self.fmt_pixel_values:
+            self.fmt_pixel = d["format_pixel"]
+        if d.get("format_weight") in self.fmt_weight_values:
+            self.fmt_weight = d["format_weight"]
+        self.update_state()
+
+    def save_last_prefs(self):
+        cfg = load_config()
+        cfg["ultime"] = self.get_prefs()
+        save_config(cfg)
+
+    def refresh_profiles(self, select=None):
+        names = sorted((load_config().get("profili") or {}), key=str.lower)
+        self.cmb_profile.configure(values=names)
+        self.profile.set(select if select in names else "")
+
+    def save_profile(self):
+        from tkinter import simpledialog
+        name = simpledialog.askstring(APP_NAME, "Nome del profilo (per esempio \"Web 1920\" o \"Email 500 KB\"):",
+                                      parent=self.root, initialvalue=self.profile.get())
+        name = (name or "").strip()
+        if not name:
+            return
+        cfg = load_config()
+        profili = cfg.get("profili") if isinstance(cfg.get("profili"), dict) else {}
+        if name in profili and not messagebox.askyesno(APP_NAME, "Esiste già un profilo chiamato \"%s\".\n\nVuoi sostituirlo?" % name):
+            return
+        profili[name] = self.get_prefs()
+        cfg["profili"] = profili
+        save_config(cfg)
+        self.refresh_profiles(name)
+        self.status.set("Profilo \"%s\" salvato." % name)
+
+    def load_profile(self):
+        d = (load_config().get("profili") or {}).get(self.profile.get())
+        if d is None:
+            return
+        name = self.profile.get()
+        self.apply_prefs(d)
+        self.status.set("Profilo \"%s\" applicato." % name)
+
+    def delete_profile(self):
+        name = self.profile.get()
+        if not name:
+            messagebox.showinfo(APP_NAME, "Scegli prima il profilo da eliminare.")
+            return
+        if not messagebox.askyesno(APP_NAME, "Vuoi eliminare il profilo \"%s\"?" % name):
+            return
+        cfg = load_config()
+        if isinstance(cfg.get("profili"), dict):
+            cfg["profili"].pop(name, None)
+            save_config(cfg)
+        self.refresh_profiles()
+        self.status.set("Profilo eliminato.")
+
+    # --- file già presenti nella destinazione
+    def ask_conflict(self, example):
+        """Chiamata dal lavoro in secondo piano: chiede (una volta sola) cosa fare dei file già esistenti."""
+        if self.conflict_choice in ("replace", "both"):
+            return self.conflict_choice
+        box = {"ev": threading.Event(), "choice": None}
+        self.queue.put(("conflict", (example, box)))
+        while not box["ev"].wait(0.2):
+            if self.stop_ev.is_set():
+                raise Cancelled()
+        if box["choice"] in ("replace", "both"):
+            self.conflict_choice = box["choice"]
+            return self.conflict_choice
+        self.stop_ev.set()
+        raise Cancelled()
+
+    def show_conflict(self, example, box):
+        win = tk.Toplevel(self.root)
+        win.title(APP_NAME)
+        win.transient(self.root)
+        win.resizable(False, False)
+        ttk.Label(win, text="Alcuni file esistono già nella cartella di destinazione", font=("Segoe UI", 10, "bold")).pack(
+            anchor="w", padx=16, pady=(14, 4))
+        ttk.Label(win, text="Per esempio \"%s\".\n\nCosa vuoi fare per tutti i file nella stessa situazione?"
+                  % short_name(os.path.basename(example), 50), justify="left", wraplength=460).pack(anchor="w", padx=16)
+        bf = ttk.Frame(win)
+        bf.pack(anchor="e", padx=16, pady=14)
+
+        def choose(c):
+            box["choice"] = c
+            win.destroy()
+
+        for text, c in (("Sostituisci tutti", "replace"), ("Tieni entrambi (aggiungi _1)", "both"), ("Annulla", None)):
+            ttk.Button(bf, text=text, command=lambda c=c: choose(c)).pack(side="left", padx=4)
+        win.protocol("WM_DELETE_WINDOW", lambda: choose(None))
+        win.bind("<Escape>", lambda e: choose(None))
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + max(0, (self.root.winfo_width() - win.winfo_width()) // 2)
+        y = self.root.winfo_rooty() + 120
+        win.geometry("+%d+%d" % (x, y))
+        win.grab_set()
+        win.focus_set()
+        self.root.wait_window(win)
+        box["ev"].set()
+
+    def notify_done(self):
+        """A fine lavoro, se la finestra non è in primo piano: suono di Windows e lampeggio sulla barra."""
+        try:
+            if self.root.focus_displayof() is not None or sys.platform != "win32":
+                return
+            import ctypes
+            import winsound
+            winsound.MessageBeep(winsound.MB_ICONASTERISK)
+
+            class FLASHWINFO(ctypes.Structure):
+                _fields_ = [("cbSize", ctypes.c_uint), ("hwnd", ctypes.c_void_p), ("dwFlags", ctypes.c_uint),
+                            ("uCount", ctypes.c_uint), ("dwTimeout", ctypes.c_uint)]
+            hwnd = ctypes.windll.user32.GetParent(self.root.winfo_id()) or self.root.winfo_id()
+            info = FLASHWINFO(ctypes.sizeof(FLASHWINFO), hwnd, 0x0000000F, 5, 0)  # tutto, fino al ritorno in primo piano
+            ctypes.windll.user32.FlashWindowEx(ctypes.byref(info))
+        except Exception:
+            pass
+
+    def eta_text(self):
+        """Tempo rimasto stimato per la fase in corso (solo senza limiti di peso, dove le fasi sono una sola)."""
+        if not self.eta_on or self.eta_done < 3:
+            return ""
+        el = time.time() - self.eta_t0
+        if el < 5:
+            return ""
+        rest = el * (self.eta_max - self.eta_done) / self.eta_done
+        if rest < 45:
+            return "  ·  meno di un minuto rimasto"
+        if rest < 3600:
+            m = max(1, round(rest / 60))
+            return "  ·  circa %d %s rimasti" % (m, "minuto" if m == 1 else "minuti")
+        h, m = int(rest // 3600), int(round(rest % 3600 / 60))
+        return "  ·  circa %d h %d min rimasti" % (h, m)
+
     def start_scan(self, its):
         """Conta le immagini delle cartelle in secondo piano: la finestra resta libera anche con cartelle enormi."""
         todo = []
@@ -2394,6 +2781,13 @@ class App:
         fit = self.mode.get() == self.modes[0]
         self.chk_noup.configure(state="normal" if resize and fit else "disabled")
 
+        self.cmb_sharp.configure(state="readonly" if self.sharpen_on.get() else "disabled")
+        mode = self.name_mode.get()
+        self.ent_suffix.configure(state="normal" if mode == "suffix" else "disabled")
+        self.ent_newname.configure(state="normal" if mode == "new" else "disabled")
+        nm = (self.new_name.get() or "")[:20]
+        self.new_hint.set("(per esempio %s001.jpg, %s002.jpg...)" % (nm, nm) if mode == "new" else "")
+        self.chk_gps.configure(state="normal" if self.keep_meta.get() else "disabled")
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
         self.spin_mb.configure(state="normal" if total else "disabled")
@@ -2452,6 +2846,7 @@ class App:
         """Inizia un lavoro lungo: elenco bloccato, Ferma attivo."""
         self.stop_ev.clear()
         self.stopped_n = None
+        self.conflict_choice = None
         if running:
             self.running = True
         else:
@@ -2489,6 +2884,7 @@ class App:
                                                  "Le immagini già salvate restano dove sono."):
                 return
             self.stop_ev.set()
+        self.save_last_prefs()
         self.root.destroy()
 
     def collect_settings(self, silent=False):
@@ -2515,8 +2911,18 @@ class App:
             if tw == 0 and th == 0:
                 warn("Indica almeno la larghezza o l'altezza.")
                 return None
+        for what, text in (("Il suffisso", self.suffix.get() if self.name_mode.get() == "suffix" else ""),
+                           ("Il nuovo nome", self.new_name.get() if self.name_mode.get() == "new" else "")):
+            bad = invalid_name_text(text)
+            if bad is not None:
+                warn("%s contiene un carattere non valido nei nomi dei file: %s\n\nNon si possono usare  \\ / : * ? \" < > |  "
+                     "e non può finire con un punto o uno spazio." % (what, repr(bad) if bad.strip() else "spazio finale"))
+                return None
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
         return {
+            "rotate": self.rotate.get(), "sharpen": self.sharpen_level.get() if self.sharpen_on.get() else None,
+            "keep_meta": self.keep_meta.get(), "keep_gps": self.keep_meta.get() and self.keep_gps.get(),
+            "name_mode": self.name_mode.get(), "new_name": self.new_name.get(),
             "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode,
             "no_upscale": self.no_upscale.get(),
             "per_file": self.per_file.get(), "max_kb": max_kb,
@@ -2538,7 +2944,10 @@ class App:
         self.begin_work(True)
         self.progress.configure(maximum=1, value=0)
         self.status.set("Ricerca delle immagini...")
-        settings = dict(settings, _stop=self.stop_ev.is_set)
+        self.save_last_prefs()
+        self.eta_on = not (settings["per_file"] or settings["total"])
+        self.eta_t0, self.eta_done = time.time(), 0
+        settings = dict(settings, _stop=self.stop_ev.is_set, _conflict=self.ask_conflict)
         items = [dict(it) for it in self.items]
         args = (items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get(), settings)
         threading.Thread(target=self.worker, args=args, daemon=True).start()
@@ -2618,11 +3027,15 @@ class App:
             while True:
                 kind, val = self.queue.get_nowait()
                 if kind == "status":
-                    self.status.set(val)
+                    self.status.set(val + self.eta_text())
                 elif kind == "progress":
                     self.progress.configure(value=val)
+                    self.eta_done = val
                 elif kind == "max":
                     self.progress.configure(maximum=max(1, val), value=0)
+                    self.eta_max, self.eta_done, self.eta_t0 = max(1, val), 0, time.time()
+                elif kind == "conflict":
+                    self.show_conflict(*val)
                 elif kind == "out":
                     self.last_out = val
                 elif kind == "stopped":
@@ -2638,6 +3051,7 @@ class App:
         self.end_work()
         if self.last_out:
             self.btn_open.configure(state="normal")
+        self.notify_done()
         if self.stopped_n is not None:
             n, self.stopped_n = self.stopped_n, None
             self.status.set("Fermato: %s." % ("nessuna immagine salvata" if n == 0 else
@@ -3987,6 +4401,18 @@ def run_selftest(log_path):
             clean_old_extractions()
             check("pulizia dei componenti lasciati dalle versioni 0.9.8 e 0.9.9",
                   not os.path.exists(nuitka_cache_dir()))
+        # novità 0.19: nomi, nitidezza, dati della foto, file già presenti
+        try:
+            o2 = os.path.join(tmp, "out19")
+            s19 = dict(base, max_kb=0, out_fmt=ORIGINAL, name_mode="new", new_name="p_", sharpen="Media",
+                       rotate=True, keep_meta=False, keep_gps=False)
+            r19 = process_all([(os.path.join(src, "foto.jpg"), o2)], s19)
+            check("nuovo nome + numero e nitidezza", r19[0] == 1 and os.path.isfile(os.path.join(o2, "p_001.jpg")))
+            r19 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, _conflict=lambda p: "both"))
+            check("file già presente: tieni entrambi", os.path.isfile(os.path.join(o2, "p_001_1.jpg")))
+            check("caratteri non validi nei nomi", invalid_name_text("a:b") is not None and invalid_name_text("ok") is None)
+        except Exception:
+            check("novità 0.19:\n" + traceback.format_exc(), False)
     except Exception:
         check("errore imprevisto:\n" + traceback.format_exc(), False)
     finally:

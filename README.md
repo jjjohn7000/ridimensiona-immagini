@@ -22,6 +22,9 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
   automatica della qualità.
 - **Anteprima della qualità**: originale e risultato affiancati al 100%, in una cornice che si sposta e si
   ridimensiona con il mouse, per vedere prima di salvare quanto si perde (riquadri affiancati).
+- **Profili e impostazioni ricordate**: salvi le impostazioni con un nome e le richiami in un clic.
+- **Nomi dei file** a scelta (suffisso, nuovo nome + numero, data di scatto + numero), avviso se i file esistono già, nitidezza dopo la riduzione,
+  correzione della rotazione e, se vuoi, conservazione dei dati della foto (GPS a parte).
 - **Molti formati**: JPEG, PNG, HEIC/HEIF (iPhone), WebP, AVIF, TIFF, BMP, GIF, JPEG 2000, PSD e altri.
 - **Aggiornamenti automatici** e guida completa (tasto F1).
 
