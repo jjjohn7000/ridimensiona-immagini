@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.19 beta"
+APP_VERSION = "0.20 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,13 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.19 beta - 22 dicembre 2026
+CHANGELOG = """## 0.20 beta - 22 dicembre 2026
+- Finestra adattabile: sugli schermi bassi la parte centrale diventa scorrevole (barra e rotella del mouse), mentre profili, avanzamento e pulsanti restano sempre visibili. La finestra si può anche allungare o accorciare.
+- Sotto "Nome dei file" compare un esempio con la prima immagine dell'elenco (per esempio IMG_4521.jpg → viaggio_001.jpg); diventa rosso se il nome contiene caratteri non ammessi.
+- Rapporto finale: dopo il lavoro, "Salva rapporto..." crea un file di testo con le impostazioni, il peso prima e dopo di ogni immagine, le immagini saltate e gli errori.
+- Nuova casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti": quelle immagini non vengono copiate né rinominate e il riepilogo indica quante erano già a posto.
+
+## 0.19 beta - 22 dicembre 2026
 - Profili: in alto puoi salvare le impostazioni con un nome ("Salva come...") e richiamarle quando vuoi; le ultime impostazioni usate vengono ricordate all'avvio.
 - Se nella destinazione esistono già dei file con lo stesso nome, il programma chiede una volta sola: sostituire tutti, tenere entrambi (aggiunge _1) o annullare.
 - Controlli prima di iniziare: avviso se il suffisso o il nuovo nome contengono caratteri non ammessi; le immagini con un risultato di oltre 150 megapixel vengono saltate con un messaggio chiaro.
@@ -802,7 +808,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
   - Originale + suffisso: testo aggiunto al nome (es. "vacanze.jpg" diventa "vacanze_ridimensionata.jpg"). Puoi lasciarlo vuoto: se la destinazione è la stessa cartella dell'originale, l'originale non viene mai sovrascritto.
   - Nuovo nome + numero: tutte le immagini prendono un nome nuovo con numero progressivo di almeno tre cifre, nell'ordine dell'elenco (es. "viaggio_001.jpg", "viaggio_002.jpg").
   - Data di scatto + numero: il nome è la data in cui è stata scattata la foto, con un numero per ogni giorno (es. "2026-08-14_001.jpg"). Se la foto non ha la data, si usa quella dell'ultima modifica del file.
-  I caratteri \\ / : * ? " < > | non si possono usare nei nomi: il programma avvisa prima di iniziare.
+  Sotto i tre modi una riga di esempio mostra il risultato con la prima immagine dell'elenco. I caratteri \\ / : * ? " < > | non si possono usare nei nomi: la riga diventa rossa e il programma avvisa prima di iniziare.
 - Conserva i dati della foto: di base data di scatto, fotocamera e simili vengono tolti dalle nuove immagini. Spuntando la casella restano (in JPEG, PNG e WebP); la posizione GPS resta solo se spunti anche "e la posizione GPS". Se stai per condividere le foto online, di solito conviene lasciare tutto tolto.
 - File già esistenti: se nella destinazione c'è già un file con lo stesso nome, il programma si ferma e chiede una volta sola, per tutto il lavoro: "Sostituisci tutti", "Tieni entrambi" (il nuovo file prende _1, _2... dopo il nome) o "Annulla".
 
@@ -815,12 +821,19 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - BMP, GIF, JPEG 2000, TGA: per esigenze particolari. GIF è limitato a 256 colori, quindi non è adatto alle foto.
 Nel dubbio, usa JPEG.
 
+# Salta le immagini già a posto
+In Salvataggio, la casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti" (spenta di base) evita di rielaborare ciò che è già come lo vuoi. Un'immagine viene saltata se: non cambierebbe di dimensioni, è già nel formato di uscita, rispetta il peso massimo per immagine e non ha dati della foto da togliere (le foto di fotocamere e telefoni di solito li hanno, quindi non vengono saltate a meno che tu scelga di conservarli). Con il peso massimo totale si salta solo se tutte le immagini insieme lo rispettano già. Le immagini saltate non vengono copiate né rinominate; al termine il riepilogo indica quante erano già a posto. La casella è disattivata quando non c'è nulla da controllare (dimensioni originali, nessun limite, formato "Come l'originale").
+
 # 5. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Con le cartelle grandi la ricerca delle immagini avviene in secondo piano: la finestra resta libera e compare "scansione in corso…".
 Durante il lavoro la riga di stato indica anche il tempo rimasto (stimato dopo le prime immagini). Alla fine, se la finestra non è in primo piano, senti un suono e il programma lampeggia sulla barra delle applicazioni.
+Dopo il lavoro il pulsante "Salva rapporto..." (anche nel menu File) crea un file di testo con le impostazioni usate, il peso prima e dopo, l'elenco delle immagini salvate, di quelle saltate e degli errori. Il nome proposto è "rapporto_" seguito da data e ora, nella cartella di uscita.
 Per interrompere premi "Ferma" (rosso): il lavoro si ferma subito, le immagini già salvate restano e nessuna viene lasciata a metà. Durante il lavoro l'elenco è bloccato; si sblocca alla fine o con "Ferma".
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
+
+# La finestra su schermi bassi
+Se lo schermo non è abbastanza alto, la parte centrale (elenco, dimensioni, peso e salvataggio) si può far scorrere con la rotella del mouse o con la barra a destra; profili, barra di avanzamento e pulsanti restano sempre visibili. La finestra si può allungare o accorciare trascinando il bordo in basso.
 
 # 6. Anteprima della qualità
 Prima di elaborare puoi vedere come verranno le immagini. Premi "Anteprima della qualità..." (accanto a "Ridimensiona", oppure dal menu File): si apre una finestra con le immagini della scheda aperta e le impostazioni attuali. Non viene salvato nulla.
@@ -1287,6 +1300,121 @@ def describe_levels(levels):
     return q_txt
 
 
+def describe_settings(s):
+    """Le impostazioni usate, in righe di testo leggibili (per il rapporto)."""
+    mode_names = {"fit": "adatta entro le dimensioni", "crop": "riempi e ritaglia al centro",
+                  "stretch": "deforma alle dimensioni esatte"}
+    lines = []
+    if s["resize"]:
+        lines.append("Dimensioni: %s × %s px (%s%s)" % (s["tw"] or "auto", s["th"] or "auto",
+                     mode_names.get(s["mode"], s["mode"]), ", senza ingrandire" if s.get("no_upscale") else ""))
+    else:
+        lines.append("Dimensioni: originali")
+    lim = []
+    if s["per_file"]:
+        lim.append("massimo %d KB per immagine" % s["max_kb"])
+    if s["total"]:
+        lim.append("massimo %s in tutto" % fmt_size(s["total_bytes"]))
+    if lim:
+        lines.append("Peso: " + ", ".join(lim) + (" (consentito ridurre i pixel)" if s.get("allow_shrink") else ""))
+        lines.append("Formato: %s" % s["weight_fmt"])
+    else:
+        lines.append("Formato: %s, qualità %s" % ("come l'originale" if s["out_fmt"] == ORIGINAL else s["out_fmt"],
+                                                  s["quality"]))
+    nm = s.get("name_mode", "suffix")
+    lines.append("Nome dei file: " + ({"suffix": "originale + suffisso \"%s\"" % s.get("suffix", ""),
+                                       "new": "nuovo nome \"%s\" + numero" % s.get("new_name", ""),
+                                       "date": "data di scatto + numero"}.get(nm, nm)))
+    lines.append("Rotazione corretta: %s" % ("sì" if s.get("rotate", True) else "no"))
+    lines.append("Nitidezza dopo la riduzione: %s" % (s.get("sharpen") or "no"))
+    lines.append("Dati della foto: %s" % ("conservati" + (" con posizione GPS" if s.get("keep_gps") else "")
+                                           if s.get("keep_meta") else "tolti"))
+    if s.get("skip_ok"):
+        lines.append("Immagini già a posto: saltate")
+    return lines
+
+
+def make_report(settings, log, errors, status, started):
+    """Testo del rapporto finale."""
+    oks = [e for e in log if e[0] == "ok"]
+    skips = [e for e in log if e[0] == "skip"]
+    before = sum(e[3] for e in oks)
+    after = sum(e[4] for e in oks)
+    out = ["%s %s - rapporto" % (APP_NAME, APP_VERSION),
+           "Lavoro iniziato il %s" % time.strftime("%d/%m/%Y alle %H:%M", time.localtime(started)),
+           "", "RISULTATO", status, "", "IMPOSTAZIONI USATE"] + describe_settings(settings)
+    out += ["", "PESO"]
+    if oks:
+        saving = (100.0 * (before - after) / before) if before else 0.0
+        out.append("Prima: %s   Dopo: %s   Differenza: %s (%+.0f%%)" % (
+            fmt_size(before), fmt_size(after), ("-" if after <= before else "+") + fmt_size(abs(before - after)),
+            -saving if after <= before else abs(saving)))
+    else:
+        out.append("Nessuna immagine salvata.")
+    out += ["", "IMMAGINI SALVATE (%d)" % len(oks)]
+    for _, src, dest, b, a in oks:
+        out.append("%s  ->  %s    %s -> %s" % (os.path.basename(src), dest, fmt_size(b), fmt_size(a)))
+    if skips:
+        out += ["", "IMMAGINI SALTATE PERCHÉ GIÀ A POSTO (%d)" % len(skips)]
+        out += [os.path.basename(e[1]) for e in skips]
+    out += ["", "ERRORI (%d)" % len(errors)]
+    out += errors if errors else ["Nessuno."]
+    return "\n".join(out) + "\n"
+
+
+def already_ok(path, s):
+    """Motivo per cui l'immagine è già a posto (dimensioni, formato, peso, nessun dato da togliere), oppure None.
+    Non tiene conto del peso totale: lo controlla chi chiama sull'insieme delle immagini."""
+    try:
+        with Image.open(path) as im:
+            fmt = _ALIASES.get(im.format, im.format)
+            W, H = _oriented_size(im, s.get("rotate", True))
+            try:
+                ex = im.getexif()
+                orient = ex.get(0x0112, 1)
+                has_meta = bool(len(ex)) or "exif" in im.info
+            except Exception:
+                orient, has_meta = 1, False
+            if getattr(im, "n_frames", 1) > 1:
+                return None  # animazioni e file con più pagine: si elaborano sempre
+        if s.get("rotate", True) and orient not in (1, None, 0):
+            return None
+        if s.get("resize"):
+            w, h, box = compute_geometry(W, H, s["tw"], s["th"], s["mode"], s["no_upscale"])
+            if (w, h) != (W, H) or tuple(box) != (0, 0, W, H):
+                return None
+        if (s["per_file"] or s["total"]):
+            want = s["weight_fmt"]
+        else:
+            want = s["out_fmt"]
+        if want != ORIGINAL and want != fmt:
+            return None
+        if has_meta and not s.get("keep_meta"):
+            return None  # i dati della foto vanno tolti: serve riscrivere il file
+        if s["per_file"] and os.path.getsize(path) > s["max_kb"] * 1024:
+            return None
+        return "dimensioni, formato e peso già adatti"
+    except Exception:
+        return None
+
+
+def split_already_ok(jobs, s, report=lambda kind, val: None):
+    """Divide le immagini in (da elaborare, già a posto)."""
+    todo, skipped = [], []
+    report("max", len(jobs))
+    for i, job in enumerate(jobs, 1):
+        report("status", "Controllo delle immagini già a posto: %d di %d" % (i, len(jobs)))
+        (skipped if already_ok(job[0], s) else todo).append(job)
+        report("progress", i)
+    if s["total"] and skipped:  # il peso totale vale solo se la somma già lo rispetta
+        try:
+            if sum(os.path.getsize(j[0]) for j in jobs) > s["total_bytes"]:
+                return list(jobs), []
+        except OSError:
+            return list(jobs), []
+    return todo, skipped
+
+
 def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     """
     Elabora tutte le immagini.
@@ -1310,6 +1438,16 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             if stop():
                 raise Cancelled()
             _report(kind, val)
+    log = s.get("_log") if plan is None else None   # registro per il rapporto finale
+    skipped = []
+    if plan is None and s.get("skip_ok") and not (not s["resize"] and not (s["per_file"] or s["total"]) and s["out_fmt"] == ORIGINAL):
+        jobs, skipped = split_already_ok(jobs, s, report)
+        n = len(jobs)
+        if log is not None:
+            for j in skipped:
+                log.append(("skip", j[0], "già a posto"))
+        if not jobs:
+            return written, errors, "già a posto: %d" % len(skipped) if skipped else "", None
     names = make_names(jobs, s) if plan is None else {}
     conflict = s.get("_conflict") if plan is None else None
     out_dirs = set()
@@ -1318,6 +1456,21 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
     def out_for(path, out_dir, ext):
         out_dirs.add(out_dir)
         return output_path(path, out_dir, s["suffix"], ext, used, names.get(path), conflict)
+
+    def save(path, out_dir, ext, data):
+        dest = out_for(path, out_dir, ext)
+        write_file(dest, data)
+        if log is not None:
+            try:
+                before = os.path.getsize(path)
+            except OSError:
+                before = 0
+            log.append(("ok", path, dest, before, len(data)))
+
+    def with_skipped(info):
+        if skipped:
+            return ("%s, già a posto: %d" % (info, len(skipped))) if info else "già a posto: %d" % len(skipped)
+        return info
 
     def fail(path, e):
         errors.append("%s: %s" % (os.path.basename(path), friendly_error(e)))
@@ -1337,14 +1490,14 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
                 if plan is not None:
                     plan[path] = (len(data), 1.0, s["quality"], fmt)
                 else:
-                    write_file(out_for(path, out_dir, OUT_BY_FMT[fmt][2]), data)
+                    save(path, out_dir, OUT_BY_FMT[fmt][2], data)
                 written += 1
                 prog[0] = written
                 report("out", common_dir(out_dirs))
             except Exception as e:
                 fail(path, e)
             report("progress", i)
-        return written, errors, "", None
+        return written, errors, with_skipped(""), None
 
     # --- con limiti di peso
     fmt = s["weight_fmt"]
@@ -1454,7 +1607,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
                     if plan is not None:
                         plan[path] = (len(memo[best][1]), ladder[best][0], ladder[best][1], fmt)
                     else:
-                        write_file(out_for(path, out_dir, ext), memo[best][1])
+                        save(path, out_dir, ext, memo[best][1])
                     written += 1
                     prog[0] = written
                     levels.append(ladder[best])
@@ -1470,8 +1623,8 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
         if not s["total"]:
             cache.clear()
             if not levels:
-                return written, errors, "", None
-            return written, errors, describe_levels(levels), min(q for _, q in levels)
+                return written, errors, with_skipped(""), None
+            return written, errors, with_skipped(describe_levels(levels)), min(q for _, q in levels)
 
     # 3) peso massimo totale: stesso livello per tutte (mai migliore di quello imposto dal peso per file)
     limit = s["total_bytes"]
@@ -1550,7 +1703,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             if plan is not None:
                 plan[path] = (len(data), ladder[idx][0], ladder[idx][1], fmt)
             else:
-                write_file(out_for(path, out_dir, ext), data)
+                save(path, out_dir, ext, data)
             total += len(data)
             written += 1
             prog[0] = written
@@ -1561,7 +1714,7 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
 
     levels = [ladder[idx] for _, _, idx in best]
     info = "totale %s su %s, %s" % (fmt_size(total), fmt_size(limit), describe_levels(levels))
-    return written, errors, info, min(q for _, q in levels)
+    return written, errors, with_skipped(info), min(q for _, q in levels)
 
 
 # --- anteprima della qualità
@@ -1724,6 +1877,7 @@ class App:
         self.bgq = queue.Queue()
         self.stopped_n = None
         self.conflict_choice = None
+        self.run_log, self.run_errors, self.run_status, self.run_settings, self.run_started = [], [], "", {}, 0.0
         self.eta_on, self.eta_t0, self.eta_done, self.eta_max = False, 0.0, 0, 1
         self.list_buttons = []
         self.help_win = None
@@ -1734,7 +1888,7 @@ class App:
         self.check_on_start = tk.BooleanVar(value=self.cfg.get("check_on_start", True))
 
         root.title("%s %s" % (APP_NAME, APP_VERSION))
-        root.resizable(False, False)
+        root.resizable(False, True)
         pad = {"padx": 10, "pady": 4}
         style = ttk.Style(root)
         style.configure("Summary.TLabel", font=("Segoe UI", 10, "bold"), foreground="#1a4f8b")
@@ -1747,6 +1901,7 @@ class App:
         m_file.add_command(label="Aggiungi una cartella...", command=self.browse_folder)
         m_file.add_separator()
         m_file.add_command(label="Anteprima della qualità...", command=self.open_preview)
+        m_file.add_command(label="Salva il rapporto dell'ultimo lavoro...", command=self.save_report)
         m_file.add_separator()
         m_file.add_command(label="Esci", command=self.on_close)
         menubar.add_cascade(label="File", menu=m_file)
@@ -1776,13 +1931,14 @@ class App:
         ttk.Label(pf, text="Le ultime impostazioni usate vengono ricordate.", foreground="#666").pack(side="right")
 
         # --- elenco unico di immagini e cartelle
-        top = ttk.Frame(root, padding=10)
+        self.build_scroll_area()
+        top = ttk.Frame(self.body, padding=(10, 6))
         top.grid(row=1, column=0, sticky="ew", padx=10, pady=(4, 4))
         hint = "trascinale qui o usa i pulsanti" if HAS_DND else "usa i pulsanti a destra"
         ttk.Label(top, text="Immagini e cartelle da elaborare (%s):" % hint).grid(row=0, column=0, columnspan=2, sticky="w")
         lf = ttk.Frame(top)
         lf.grid(row=1, column=0, sticky="nsew", pady=(4, 0))
-        self.listbox = tk.Listbox(lf, width=72, height=7, selectmode=tk.EXTENDED, activestyle="none")
+        self.listbox = tk.Listbox(lf, width=72, height=5, selectmode=tk.EXTENDED, activestyle="none")
         sy = ttk.Scrollbar(lf, orient="vertical", command=self.listbox.yview)
         sx = ttk.Scrollbar(lf, orient="horizontal", command=self.listbox.xview)
         self.listbox.configure(yscrollcommand=sy.set, xscrollcommand=sx.set)
@@ -1940,7 +2096,7 @@ class App:
         self.ent_suffix.pack(side="left", padx=6)
         ttk.Label(f1, text="(può restare vuoto)", foreground="#555").pack(side="left")
         f2 = ttk.Frame(nf)
-        f2.pack(anchor="w", pady=(3, 0))
+        f2.pack(anchor="w", pady=(1, 0))
         ttk.Radiobutton(f2, text="Nuovo nome + numero:", variable=self.name_mode, value="new",
                         command=self.update_state).pack(side="left")
         self.ent_newname = ttk.Entry(f2, textvariable=self.new_name, width=18)
@@ -1948,9 +2104,13 @@ class App:
         self.new_hint = tk.StringVar()
         ttk.Label(f2, textvariable=self.new_hint, foreground="#555").pack(side="left")
         f3 = ttk.Frame(nf)
-        f3.pack(anchor="w", pady=(3, 0))
-        ttk.Radiobutton(f3, text="Data di scatto + numero  (per esempio 2026-08-14_001.jpg)", variable=self.name_mode,
+        f3.pack(anchor="w", pady=(1, 0))
+        ttk.Radiobutton(f3, text="Data di scatto + numero", variable=self.name_mode,
                         value="date", command=self.update_state).pack(side="left")
+        self.name_example = tk.StringVar()
+        self.lbl_example = ttk.Label(nf, textvariable=self.name_example, foreground="#1a4f8b")
+        self.lbl_example.pack(anchor="w", pady=(5, 0))
+        self._ex_cache = {}
         self.keep_meta = tk.BooleanVar(value=False)
         self.keep_gps = tk.BooleanVar(value=False)
         mf = ttk.Frame(go)
@@ -1959,6 +2119,10 @@ class App:
                         variable=self.keep_meta, command=self.update_state).pack(side="left")
         self.chk_gps = ttk.Checkbutton(mf, text="e la posizione GPS", variable=self.keep_gps)
         self.chk_gps.pack(side="left", padx=(16, 0))
+        self.skip_ok = tk.BooleanVar(value=False)
+        self.chk_skip = ttk.Checkbutton(go, text="Salta le immagini che rispettano già dimensioni, formato e peso scelti",
+                                        variable=self.skip_ok)
+        self.chk_skip.grid(row=5, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(0, 8))
 
         # --- avanzamento e comandi
         self.progress = ttk.Progressbar(root, mode="determinate")
@@ -1968,24 +2132,28 @@ class App:
 
         cf = ttk.Frame(root)
         cf.grid(row=7, column=0, sticky="w", padx=10, pady=(6, 12))
-        self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
+        self.btn_start = ttk.Button(cf, text="Ridimensiona", width=17, command=self.start)
         self.btn_start.pack(side="left")
-        self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
+        self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=23, command=self.open_preview)
         self.btn_preview.pack(side="left", padx=8)
-        self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=24, command=self.open_out, state="disabled")
+        self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=20, command=self.open_out, state="disabled")
         self.btn_open.pack(side="left")
-        self.btn_stop = tk.Button(cf, text="Ferma", width=14, relief="flat", bd=1, font=("Segoe UI", 9, "bold"),
+        self.btn_report = ttk.Button(cf, text="Salva rapporto...", width=15, command=self.save_report, state="disabled")
+        self.btn_report.pack(side="left", padx=(8, 0))
+        self.btn_stop = tk.Button(cf, text="Ferma", width=8, relief="flat", bd=1, font=("Segoe UI", 9, "bold"),
                                   command=self.stop, cursor="hand2")
         self.btn_stop.pack(side="left", padx=(8, 0), ipady=2)
         self.set_stop_button(False)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
         root.after(100, self.bg_poll)
 
+        self.suffix.trace_add("write", lambda *a: self.update_name_example())
+        self.new_name.trace_add("write", lambda *a: self.update_state())
         self.refresh_profiles()
         self.apply_prefs(load_config().get("ultime"))
         self.update_state()
-        self.out_hint.set("Se vuota: per ogni cartella se ne crea una nuova accanto, con lo stesso nome seguito da "
-                          "'_ridimensionate'; le immagini singole vanno nella sottocartella 'ridimensionate' accanto agli originali.")
+        self.out_hint.set("Se vuota: accanto a ogni cartella ne nasce una nuova (nome + '_ridimensionate'); "
+                          "le immagini singole vanno nella sottocartella 'ridimensionate'.")
         self.update_info()
         if SKIP_STARTUP_CHECK:
             pass
@@ -2012,10 +2180,59 @@ class App:
             webbrowser.open(RELEASES_URL + "/latest")
 
     # --- sezioni con barra laterale colorata
+    def build_scroll_area(self):
+        """La parte centrale (elenco e sezioni) sta in un'area scorrevole: se lo schermo è basso compare la barra."""
+        root = self.root
+        root.columnconfigure(0, weight=1)
+        root.rowconfigure(1, weight=1)
+        self.sc = tk.Canvas(root, highlightthickness=0, bd=0, width=10, height=10)
+        self.sc.grid(row=1, column=0, sticky="nsew")
+        self.sbar = ttk.Scrollbar(root, orient="vertical", command=self.sc.yview)
+        self.sbar.grid(row=1, column=1, sticky="ns")
+        self.sc.configure(yscrollcommand=self.sbar.set)
+        self.body = ttk.Frame(self.sc)
+        self.sc_win = self.sc.create_window((0, 0), window=self.body, anchor="nw")
+        self.body.bind("<Configure>", self.fit_body)
+        self.sc.bind("<Configure>", self.fit_body)
+        root.bind_all("<MouseWheel>", self.wheel_scroll, add="+")
+        root.bind_all("<Button-4>", self.wheel_scroll, add="+")
+        root.bind_all("<Button-5>", self.wheel_scroll, add="+")
+        self.scroll_needed = False
+
+    def fit_body(self, e=None):
+        bw, bh = self.body.winfo_reqwidth(), self.body.winfo_reqheight()
+        self.sc.itemconfigure(self.sc_win, width=max(bw, self.sc.winfo_width()))
+        self.sc.configure(scrollregion=(0, 0, bw, bh))
+        if self.sc.winfo_width() != bw:
+            self.sc.configure(width=bw)
+        # altezza voluta: quella del contenuto, ma lasciando posto a barra dei titoli, comandi e barra delle applicazioni
+        room = max(240, self.root.winfo_screenheight() - 240)
+        want = min(bh, room)
+        if not getattr(self, "_h_user", False) and abs(self.sc.winfo_reqheight() - want) > 1:
+            self.sc.configure(height=want)
+        self.scroll_needed = bh > self.sc.winfo_height() + 1
+        if self.scroll_needed:
+            self.sbar.grid()
+        else:
+            self.sbar.grid_remove()
+            self.sc.yview_moveto(0)
+
+    def wheel_scroll(self, e):
+        if not self.scroll_needed:
+            return
+        try:
+            w = e.widget
+            if w.winfo_toplevel() is not self.root or isinstance(w, (tk.Listbox, tk.Text, ttk.Combobox)):
+                return
+        except Exception:
+            return
+        d = -1 if (getattr(e, "num", 0) == 4 or getattr(e, "delta", 0) > 0) else 1
+        self.sc.yview_scroll(d * 2, "units")
+
     def make_section(self, row, title, key):
         """Crea una sezione con la barra colorata a sinistra e restituisce il contenitore dei controlli."""
-        outer = ttk.Frame(self.root)
-        outer.grid(row=row, column=0, sticky="ew", padx=10, pady=4)
+        outer = ttk.Frame(self.body)
+        outer.grid(row=row, column=0, sticky="ew", padx=10, pady=2)
         tk.Frame(outer, bg=SECTION_COLORS[key], width=7).pack(side="left", fill="y", pady=(8, 0))
         lf = ttk.LabelFrame(outer, text=title)
         lf.pack(side="left", fill="both", expand=True)
@@ -2423,7 +2640,8 @@ class App:
                 "sharpen_level": self.sharpen_level, "per_file": self.per_file, "max_kb": self.max_kb,
                 "total": self.total, "total_mb": self.total_mb, "allow_shrink": self.allow_shrink,
                 "quality": self.quality, "suffix": self.suffix, "name_mode": self.name_mode,
-                "new_name": self.new_name, "keep_meta": self.keep_meta, "keep_gps": self.keep_gps}
+                "new_name": self.new_name, "keep_meta": self.keep_meta, "keep_gps": self.keep_gps,
+                "skip_ok": self.skip_ok}
 
     def get_prefs(self):
         d = {}
@@ -2551,6 +2769,25 @@ class App:
         self.root.wait_window(win)
         box["ev"].set()
 
+    def save_report(self):
+        if not getattr(self, "run_log", None) and not getattr(self, "run_errors", None):
+            messagebox.showinfo(APP_NAME, "Il rapporto è disponibile dopo un lavoro di ridimensionamento.")
+            return
+        text = make_report(self.run_settings, self.run_log, self.run_errors, self.run_status or self.status.get(),
+                           self.run_started)
+        name = "rapporto_%s.txt" % time.strftime("%Y-%m-%d_%H%M", time.localtime(self.run_started))
+        init = self.last_out if self.last_out and os.path.isdir(self.last_out) else None
+        path = filedialog.asksaveasfilename(parent=self.root, title="Salva il rapporto", defaultextension=".txt",
+                                            initialfile=name, initialdir=init, filetypes=[("File di testo", "*.txt")])
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(text)
+            self.status.set("Rapporto salvato: %s" % short_name(os.path.basename(path), 40))
+        except OSError as e:
+            messagebox.showwarning(APP_NAME, "Non è stato possibile salvare il rapporto: %s" % e)
+
     def notify_done(self):
         """A fine lavoro, se la finestra non è in primo piano: suono di Windows e lampeggio sulla barra."""
         try:
@@ -2671,6 +2908,8 @@ class App:
         n = sum(it["n"] for it in self.items)
         size = sum(it["size"] for it in self.items)
         self.stats = (n, size)
+        if hasattr(self, "lbl_example"):
+            self.update_name_example()
         free = not self.locked
         self.chk_rec.configure(state="normal" if nf and free else "disabled")
         self.chk_tree.configure(state="normal" if nf and free and self.recursive.get() else "disabled")
@@ -2786,12 +3025,15 @@ class App:
         self.ent_suffix.configure(state="normal" if mode == "suffix" else "disabled")
         self.ent_newname.configure(state="normal" if mode == "new" else "disabled")
         nm = (self.new_name.get() or "")[:20]
-        self.new_hint.set("(per esempio %s001.jpg, %s002.jpg...)" % (nm, nm) if mode == "new" else "")
+        self.new_hint.set("")
         self.chk_gps.configure(state="normal" if self.keep_meta.get() else "disabled")
+        self.update_name_example()
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
         self.spin_mb.configure(state="normal" if total else "disabled")
         limited = per_file or total
+        useful = resize or limited or self.fmt_pixel != ORIGINAL
+        self.chk_skip.configure(state="normal" if useful else "disabled")
         self.chk_shrink.configure(state="normal" if limited else "disabled")
 
         if not limited:
@@ -2821,6 +3063,56 @@ class App:
                 w.grid()
             else:
                 w.grid_remove()
+
+    def first_image(self):
+        """Prima immagine dell'elenco (per l'esempio dei nomi), senza scandire le cartelle intere."""
+        for it in self.items:
+            if it["kind"] == "file":
+                return it["path"]
+            key = it["path"]
+            if key not in self._ex_cache:
+                found = None
+                try:
+                    with os.scandir(key) as sc:
+                        for ent in sorted(sc, key=lambda x: x.name.lower()):
+                            if ent.is_file() and is_image(ent.name):
+                                found = ent.path
+                                break
+                except OSError:
+                    pass
+                self._ex_cache[key] = found
+            if self._ex_cache[key]:
+                return self._ex_cache[key]
+        return None
+
+    def update_name_example(self):
+        mode = self.name_mode.get()
+        bad = invalid_name_text(self.suffix.get() if mode == "suffix" else self.new_name.get() if mode == "new" else "")
+        if bad is not None:
+            self.name_example.set("Carattere non ammesso nei nomi dei file: \\ / : * ? \" < > |  (e niente punto o spazio alla fine)")
+            self.lbl_example.configure(foreground="#b3261e")
+            return
+        self.lbl_example.configure(foreground="#1a4f8b")
+        src = self.first_image()
+        name, src_ext = (os.path.splitext(os.path.basename(src))) if src else ("foto", ".jpg")
+        label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
+        try:
+            if self.per_file.get() or self.total.get():
+                ext = OUT_BY_FMT[label_to_fmt[self.fmt_weight]][2]
+            elif self.fmt_pixel == ORIGINAL:
+                ext = src_ext
+            else:
+                ext = OUT_BY_FMT[label_to_fmt[self.fmt_pixel]][2]
+        except Exception:
+            ext = src_ext
+        ext = ext if ext.startswith(".") else "." + ext
+        if mode == "suffix":
+            new = name + self.suffix.get() + ext
+        elif mode == "new":
+            new = "%s001%s" % (self.new_name.get(), ext)
+        else:
+            new = "%s_001%s" % (photo_date(src) if src else "2026-08-14", ext)
+        self.name_example.set("Esempio:  %s  →  %s" % (short_name(name + src_ext, 32), short_name(new, 40)))
 
     # --- elaborazione
     def check_items(self):
@@ -2857,6 +3149,7 @@ class App:
         self.btn_start.configure(state="disabled")
         self.btn_preview.configure(state="disabled")
         self.btn_open.configure(state="disabled")
+        self.btn_report.configure(state="disabled")
         self.set_stop_button(True)
         self.update_info()
 
@@ -2922,7 +3215,7 @@ class App:
         return {
             "rotate": self.rotate.get(), "sharpen": self.sharpen_level.get() if self.sharpen_on.get() else None,
             "keep_meta": self.keep_meta.get(), "keep_gps": self.keep_meta.get() and self.keep_gps.get(),
-            "name_mode": self.name_mode.get(), "new_name": self.new_name.get(),
+            "name_mode": self.name_mode.get(), "new_name": self.new_name.get(), "skip_ok": self.skip_ok.get(),
             "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode,
             "no_upscale": self.no_upscale.get(),
             "per_file": self.per_file.get(), "max_kb": max_kb,
@@ -2942,12 +3235,16 @@ class App:
         if not self.check_items():
             return
         self.begin_work(True)
+        self.run_log, self.run_started, self.run_settings = [], time.time(), dict(settings)
+        self.run_errors, self.run_status = [], ""
+        self.btn_report.configure(state="disabled")
         self.progress.configure(maximum=1, value=0)
         self.status.set("Ricerca delle immagini...")
         self.save_last_prefs()
         self.eta_on = not (settings["per_file"] or settings["total"])
         self.eta_t0, self.eta_done = time.time(), 0
-        settings = dict(settings, _stop=self.stop_ev.is_set, _conflict=self.ask_conflict)
+        settings = dict(settings, _stop=self.stop_ev.is_set, _conflict=self.ask_conflict,
+                        _log=self.run_log)
         items = [dict(it) for it in self.items]
         args = (items, self.out_dir.get().strip(), self.recursive.get(), self.keep_tree.get(), settings)
         threading.Thread(target=self.worker, args=args, daemon=True).start()
@@ -3052,16 +3349,23 @@ class App:
         if self.last_out:
             self.btn_open.configure(state="normal")
         self.notify_done()
+        self.run_errors = list(errors)
         if self.stopped_n is not None:
             n, self.stopped_n = self.stopped_n, None
             self.status.set("Fermato: %s." % ("nessuna immagine salvata" if n == 0 else
                                               "1 immagine salvata" if n == 1 else "%d immagini salvate" % n))
+            self.run_status = self.status.get()
+            if self.run_log:
+                self.btn_report.configure(state="normal")
             return
         saved = "1 immagine salvata" if ok == 1 else "%d immagini salvate" % ok
         if info:
             saved += " (%s)" % info
         n_err = "1 errore" if len(errors) == 1 else "%d errori" % len(errors)
         self.status.set("Completato: %s, %s." % (saved, n_err))
+        self.run_status = self.status.get()
+        if self.run_log:
+            self.btn_report.configure(state="normal")
         if errors and ok == 0 and len(errors) == 1 and errors[0].startswith("Nessuna immagine salvata"):
             self.status.set("Nessuna immagine salvata.")
             messagebox.showwarning(APP_NAME, errors[0])
@@ -4410,6 +4714,11 @@ def run_selftest(log_path):
             check("nuovo nome + numero e nitidezza", r19[0] == 1 and os.path.isfile(os.path.join(o2, "p_001.jpg")))
             r19 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, _conflict=lambda p: "both"))
             check("file già presente: tieni entrambi", os.path.isfile(os.path.join(o2, "p_001_1.jpg")))
+            r20 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, resize=False, name_mode="suffix",
+                              suffix="_x", skip_ok=True, sharpen=None, keep_meta=False, _log=[]))
+            check("salta le immagini già a posto (solo formato originale: casella ignorata)", r20[0] == 1)
+            rep = make_report(dict(s19), [("ok", "a.jpg", "b.jpg", 2048, 1024)], [], "Completato", time.time())
+            check("rapporto finale", "a.jpg" in rep and "RISULTATO" in rep)
             check("caratteri non validi nei nomi", invalid_name_text("a:b") is not None and invalid_name_text("ok") is None)
         except Exception:
             check("novità 0.19:\n" + traceback.format_exc(), False)
