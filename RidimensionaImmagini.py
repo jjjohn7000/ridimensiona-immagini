@@ -220,7 +220,7 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 # anche come descrizione della versione pubblicata su GitHub.
 CHANGELOG = """## 0.20 beta - 22 dicembre 2026
 - Finestra adattabile: sugli schermi bassi la parte centrale diventa scorrevole (barra e rotella del mouse), mentre profili, avanzamento e pulsanti restano sempre visibili. La finestra si può anche allungare o accorciare.
-- Sotto "Nome dei file" compare un esempio con la prima immagine dell'elenco (per esempio IMG_4521.jpg → viaggio_001.jpg); diventa rosso se il nome contiene caratteri non ammessi.
+- Sotto "Nome dei file" compare un esempio con la prima immagine dell'elenco (per esempio IMG_4521.jpg diventa viaggio_001.jpg); diventa rosso se il nome contiene caratteri non ammessi.
 - Rapporto finale: dopo il lavoro, "Salva rapporto..." crea un file di testo con le impostazioni, il peso prima e dopo di ogni immagine, le immagini saltate e gli errori.
 - Nuova casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti": quelle immagini non vengono copiate né rinominate e il riepilogo indica quante erano già a posto.
 
