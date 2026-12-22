@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.20 beta"
+APP_VERSION = "0.21 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,13 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.20 beta - 22 dicembre 2026
+CHANGELOG = """## 0.21 beta - 22 dicembre 2026
+- Finestra principale più semplice: le impostazioni usate di rado sono nel menu Opzioni > "Opzioni avanzate..." (non ingrandire le piccole, rotazione, nitidezza, nome dei file, dati della foto e GPS, salto delle immagini già a posto), con il pulsante "Valori di base".
+- I profili passano nel menu Profili: un clic sul nome lo applica subito.
+- Una riga sopra la barra di avanzamento ricorda le opzioni avanzate cambiate.
+- La finestra è più bassa; il rapporto finale si salva dal menu File.
+
+## 0.20 beta - 22 dicembre 2026
 - Finestra adattabile: sugli schermi bassi la parte centrale diventa scorrevole (barra e rotella del mouse), mentre profili, avanzamento e pulsanti restano sempre visibili. La finestra si può anche allungare o accorciare.
 - Sotto "Nome dei file" compare un esempio con la prima immagine dell'elenco (per esempio IMG_4521.jpg diventa viaggio_001.jpg); diventa rosso se il nome contiene caratteri non ammessi.
 - Rapporto finale: dopo il lavoro, "Salva rapporto..." crea un file di testo con le impostazioni, il peso prima e dopo di ogni immagine, le immagini saltate e gli errori.
@@ -764,13 +770,16 @@ Le modalità di ridimensionamento sono tre:
 - Riempi e ritaglia al centro: l'immagine copre tutto il riquadro e la parte in eccesso viene tagliata ai bordi, mantenendo il centro. Il risultato ha esattamente le misure indicate. È utile per miniature quadrate o formati fissi.
 - Deforma alle dimensioni esatte: l'immagine viene stirata o schiacciata fino alle misure indicate. Le proporzioni possono cambiare.
 Nella modalità "Adatta" puoi mettere 0 in uno dei due campi: quel lato viene calcolato in automatico. Esempio: larghezza 800 e altezza 0 porta tutte le immagini a 800 pixel di larghezza.
-L'opzione "Non ingrandire le immagini piccole" (solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
-- Correggi la rotazione delle foto: raddrizza le foto scattate col telefono secondo l'orientamento registrato dalla fotocamera (attiva di base). Toglila solo se un'immagine risulta girata male.
-- Rendi più nitide quelle rimpicciolite: dopo la riduzione dei pixel le immagini perdono un po' di definizione; questo passaggio la recupera. Scegli il livello Leggera (consigliato), Media o Forte. Agisce solo sulle immagini che diventano più piccole, e anche nell'anteprima e con i limiti di peso.
+L'opzione "Non ingrandire le immagini piccole" (nelle Opzioni avanzate, solo in modalità Adatta) lascia invariate le immagini già più piccole del riquadro, per non perdere nitidezza.
+- Correggi la rotazione delle foto (Opzioni avanzate): raddrizza le foto scattate col telefono secondo l'orientamento registrato dalla fotocamera (attiva di base). Toglila solo se un'immagine risulta girata male.
+- Rendi più nitide quelle rimpicciolite (Opzioni avanzate): dopo la riduzione dei pixel le immagini perdono un po' di definizione; questo passaggio la recupera. Scegli il livello Leggera (consigliato), Media o Forte. Agisce solo sulle immagini che diventano più piccole, e anche nell'anteprima e con i limiti di peso.
 - Se il risultato supera i 150 megapixel (per esempio 20000 × 10000 px), quell'immagine viene saltata con un avviso: sarebbe troppo grande per il computer.
 
 # Profili
-In alto, "Salva come..." memorizza con un nome tutte le impostazioni (dimensioni, peso, formato, qualità, nome dei file, nitidezza, dati della foto: non l'elenco né la cartella di destinazione). Scegli un profilo dall'elenco per riapplicarlo, "Elimina" lo cancella. Le ultime impostazioni usate vengono ricordate da sole alla riapertura.
+Dal menu Profili, "Salva come..." memorizza con un nome tutte le impostazioni (dimensioni, peso, formato, qualità, opzioni avanzate: non l'elenco né la cartella di destinazione). Un clic sul nome di un profilo lo applica subito, senza riavviare; "Elimina un profilo" lo cancella. Le ultime impostazioni usate vengono ricordate da sole alla riapertura.
+
+# Opzioni avanzate
+Le impostazioni che non servono sempre stanno nel menu Opzioni, "Opzioni avanzate..." (scorciatoia Ctrl+O): non ingrandire le immagini piccole, correzione della rotazione, nitidezza, nome dei file (suffisso, nuovo nome + numero, data di scatto), dati della foto e GPS, salto delle immagini già a posto. "Valori di base" le riporta tutte alla situazione iniziale. Sopra la barra di avanzamento una riga ricorda a parole le opzioni avanzate che hai cambiato.
 
 # 3. Peso dei file
 Qui decidi se le nuove immagini devono rispettare un peso massimo. Le due caselle si possono usare da sole o insieme, e si combinano con qualsiasi scelta della sezione 2.
@@ -804,7 +813,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 - Con i limiti di peso si può scegliere solo fra i formati compressi: JPEG, WebP, AVIF e HEIC.
 - Qualità: da 1 a 100; stabilisce quanto vengono compressi i file JPEG, WebP, AVIF e HEIC. Tra 80 e 90 si ottiene un buon compromesso fra qualità e peso. La casella compare solo quando serve: con i limiti di peso la qualità viene scelta in automatico, mentre i formati senza perdita (PNG, TIFF, BMP, GIF, JPEG 2000, TGA) non la usano.
 - Cartella: dove salvare le nuove immagini. Se la lasci vuota, vale quanto descritto al punto 1.
-- Nome dei file, tre possibilità:
+- Nome dei file, tre possibilità (Opzioni avanzate):
   - Originale + suffisso: testo aggiunto al nome (es. "vacanze.jpg" diventa "vacanze_ridimensionata.jpg"). Puoi lasciarlo vuoto: se la destinazione è la stessa cartella dell'originale, l'originale non viene mai sovrascritto.
   - Nuovo nome + numero: tutte le immagini prendono un nome nuovo con numero progressivo di almeno tre cifre, nell'ordine dell'elenco (es. "viaggio_001.jpg", "viaggio_002.jpg").
   - Data di scatto + numero: il nome è la data in cui è stata scattata la foto, con un numero per ogni giorno (es. "2026-08-14_001.jpg"). Se la foto non ha la data, si usa quella dell'ultima modifica del file.
@@ -822,13 +831,13 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 Nel dubbio, usa JPEG.
 
 # Salta le immagini già a posto
-In Salvataggio, la casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti" (spenta di base) evita di rielaborare ciò che è già come lo vuoi. Un'immagine viene saltata se: non cambierebbe di dimensioni, è già nel formato di uscita, rispetta il peso massimo per immagine e non ha dati della foto da togliere (le foto di fotocamere e telefoni di solito li hanno, quindi non vengono saltate a meno che tu scelga di conservarli). Con il peso massimo totale si salta solo se tutte le immagini insieme lo rispettano già. Le immagini saltate non vengono copiate né rinominate; al termine il riepilogo indica quante erano già a posto. La casella è disattivata quando non c'è nulla da controllare (dimensioni originali, nessun limite, formato "Come l'originale").
+Nelle Opzioni avanzate, la casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti" (spenta di base) evita di rielaborare ciò che è già come lo vuoi. Un'immagine viene saltata se: non cambierebbe di dimensioni, è già nel formato di uscita, rispetta il peso massimo per immagine e non ha dati della foto da togliere (le foto di fotocamere e telefoni di solito li hanno, quindi non vengono saltate a meno che tu scelga di conservarli). Con il peso massimo totale si salta solo se tutte le immagini insieme lo rispettano già. Le immagini saltate non vengono copiate né rinominate; al termine il riepilogo indica quante erano già a posto. La casella è disattivata quando non c'è nulla da controllare (dimensioni originali, nessun limite, formato "Come l'originale").
 
 # 5. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
 Con le cartelle grandi la ricerca delle immagini avviene in secondo piano: la finestra resta libera e compare "scansione in corso…".
 Durante il lavoro la riga di stato indica anche il tempo rimasto (stimato dopo le prime immagini). Alla fine, se la finestra non è in primo piano, senti un suono e il programma lampeggia sulla barra delle applicazioni.
-Dopo il lavoro il pulsante "Salva rapporto..." (anche nel menu File) crea un file di testo con le impostazioni usate, il peso prima e dopo, l'elenco delle immagini salvate, di quelle saltate e degli errori. Il nome proposto è "rapporto_" seguito da data e ora, nella cartella di uscita.
+Dopo il lavoro il comando File > "Salva il rapporto dell'ultimo lavoro..." crea un file di testo con le impostazioni usate, il peso prima e dopo, l'elenco delle immagini salvate, di quelle saltate e degli errori. Il nome proposto è "rapporto_" seguito da data e ora, nella cartella di uscita.
 Per interrompere premi "Ferma" (rosso): il lavoro si ferma subito, le immagini già salvate restano e nessuna viene lasciata a metà. Durante il lavoro l'elenco è bloccato; si sblocca alla fine o con "Ferma".
 Se qualche immagine non può essere elaborata (file danneggiato, formato non supportato, cartella protetta, peso impossibile da rispettare) il programma prosegue con le altre e alla fine mostra l'elenco degli errori.
 
@@ -871,7 +880,7 @@ Il programma installato si trova nella cartella personale (AppData\\Local\\Progr
 - La trasparenza viene mantenuta in PNG, WebP, AVIF, HEIC, TIFF, GIF, JPEG 2000 e TGA; in JPEG e BMP le parti trasparenti diventano bianche.
 - Delle immagini animate (GIF, WebP, APNG) viene salvato solo il primo fotogramma; dei file con più pagine (TIFF) solo la prima pagina.
 - Il profilo colore delle immagini viene conservato, quando il formato di destinazione lo permette.
-- I dati EXIF (data di scatto, fotocamera, posizione GPS) di base non vengono copiati nelle nuove immagini: vedi "Conserva i dati della foto" nella sezione 4.
+- I dati EXIF (data di scatto, fotocamera, posizione GPS) di base non vengono copiati nelle nuove immagini: vedi "Conserva i dati della foto" nelle Opzioni avanzate.
 - Le immagini a 16 bit per canale vengono salvate a 8 bit.
 """
 
@@ -1905,6 +1914,12 @@ class App:
         m_file.add_separator()
         m_file.add_command(label="Esci", command=self.on_close)
         menubar.add_cascade(label="File", menu=m_file)
+        m_opt = tk.Menu(menubar, tearoff=0)
+        m_opt.add_command(label="Opzioni avanzate...", command=self.show_advanced, accelerator="Ctrl+O")
+        menubar.add_cascade(label="Opzioni", menu=m_opt)
+        self.m_prof = tk.Menu(menubar, tearoff=0, postcommand=self.build_profile_menu)
+        menubar.add_cascade(label="Profili", menu=self.m_prof)
+        root.bind("<Control-o>", lambda e: self.show_advanced())
         m_help = tk.Menu(menubar, tearoff=0)
         m_help.add_command(label="Guida", accelerator="F1", command=self.show_help)
         m_help.add_command(label="Novità delle versioni...", command=self.show_changelog)
@@ -1918,19 +1933,8 @@ class App:
         root.config(menu=menubar)
         root.bind("<F1>", lambda e: self.show_help())
 
-        # --- profili salvati
-        pf = ttk.Frame(root)
-        pf.grid(row=0, column=0, sticky="ew", padx=20, pady=(10, 0))
-        ttk.Label(pf, text="Profilo:").pack(side="left")
         self.profile = tk.StringVar()
-        self.cmb_profile = ttk.Combobox(pf, textvariable=self.profile, state="readonly", width=28)
-        self.cmb_profile.pack(side="left", padx=6)
-        self.cmb_profile.bind("<<ComboboxSelected>>", lambda e: self.load_profile())
-        ttk.Button(pf, text="Salva come...", command=self.save_profile).pack(side="left", padx=2)
-        ttk.Button(pf, text="Elimina", command=self.delete_profile).pack(side="left", padx=2)
-        ttk.Label(pf, text="Le ultime impostazioni usate vengono ricordate.", foreground="#666").pack(side="right")
 
-        # --- elenco unico di immagini e cartelle
         self.build_scroll_area()
         top = ttk.Frame(self.body, padding=(10, 6))
         top.grid(row=1, column=0, sticky="ew", padx=10, pady=(4, 4))
@@ -2004,20 +2008,10 @@ class App:
         self.cmb_mode.grid(row=2, column=2, columnspan=4, sticky="w", pady=(4, 8))
         self.cmb_mode.bind("<<ComboboxSelected>>", lambda e: self.update_state())
         self.no_upscale = tk.BooleanVar(value=True)
-        self.chk_noup = ttk.Checkbutton(gp, text="Non ingrandire le immagini piccole", variable=self.no_upscale)
-        self.chk_noup.grid(row=3, column=1, columnspan=5, sticky="w", padx=(10, 0), pady=(0, 8))
         self.px_widgets = [lbl, sp_w, lbl2, sp_h, lbl3, lbl4]
         self.rotate = tk.BooleanVar(value=True)
         self.sharpen_on = tk.BooleanVar(value=True)
         self.sharpen_level = tk.StringVar(value="Leggera")
-        sf = ttk.Frame(gp)
-        sf.grid(row=4, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(0, 8))
-        ttk.Checkbutton(sf, text="Correggi la rotazione delle foto", variable=self.rotate).pack(side="left", padx=(0, 24))
-        ttk.Checkbutton(sf, text="Rendi più nitide quelle rimpicciolite:", variable=self.sharpen_on,
-                        command=self.update_state).pack(side="left")
-        self.cmb_sharp = ttk.Combobox(sf, textvariable=self.sharpen_level, values=list(SHARPEN_LEVELS),
-                                      state="readonly", width=9)
-        self.cmb_sharp.pack(side="left", padx=6)
 
         # --- peso dei file
         gw = self.make_section(3, "Peso dei file", "peso")
@@ -2085,46 +2079,17 @@ class App:
         self.suffix = tk.StringVar(value="_ridimensionata")
         self.name_mode = tk.StringVar(value="suffix")
         self.new_name = tk.StringVar(value="foto_")
-        ttk.Label(go, text="Nome dei file:").grid(row=3, column=0, sticky="nw", **pad)
-        nf = ttk.Frame(go)
-        nf.grid(row=3, column=1, columnspan=5, sticky="w")
-        f1 = ttk.Frame(nf)
-        f1.pack(anchor="w")
-        ttk.Radiobutton(f1, text="Originale + suffisso:", variable=self.name_mode, value="suffix",
-                        command=self.update_state).pack(side="left")
-        self.ent_suffix = ttk.Entry(f1, textvariable=self.suffix, width=18)
-        self.ent_suffix.pack(side="left", padx=6)
-        ttk.Label(f1, text="(può restare vuoto)", foreground="#555").pack(side="left")
-        f2 = ttk.Frame(nf)
-        f2.pack(anchor="w", pady=(1, 0))
-        ttk.Radiobutton(f2, text="Nuovo nome + numero:", variable=self.name_mode, value="new",
-                        command=self.update_state).pack(side="left")
-        self.ent_newname = ttk.Entry(f2, textvariable=self.new_name, width=18)
-        self.ent_newname.pack(side="left", padx=6)
-        self.new_hint = tk.StringVar()
-        ttk.Label(f2, textvariable=self.new_hint, foreground="#555").pack(side="left")
-        f3 = ttk.Frame(nf)
-        f3.pack(anchor="w", pady=(1, 0))
-        ttk.Radiobutton(f3, text="Data di scatto + numero", variable=self.name_mode,
-                        value="date", command=self.update_state).pack(side="left")
         self.name_example = tk.StringVar()
-        self.lbl_example = ttk.Label(nf, textvariable=self.name_example, foreground="#1a4f8b")
-        self.lbl_example.pack(anchor="w", pady=(5, 0))
         self._ex_cache = {}
         self.keep_meta = tk.BooleanVar(value=False)
         self.keep_gps = tk.BooleanVar(value=False)
-        mf = ttk.Frame(go)
-        mf.grid(row=4, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(6, 4))
-        ttk.Checkbutton(mf, text="Conserva i dati della foto (data di scatto, fotocamera)",
-                        variable=self.keep_meta, command=self.update_state).pack(side="left")
-        self.chk_gps = ttk.Checkbutton(mf, text="e la posizione GPS", variable=self.keep_gps)
-        self.chk_gps.pack(side="left", padx=(16, 0))
         self.skip_ok = tk.BooleanVar(value=False)
-        self.chk_skip = ttk.Checkbutton(go, text="Salta le immagini che rispettano già dimensioni, formato e peso scelti",
-                                        variable=self.skip_ok)
-        self.chk_skip.grid(row=5, column=0, columnspan=6, sticky="w", padx=(10, 0), pady=(0, 8))
+        self.build_advanced()
 
         # --- avanzamento e comandi
+        self.adv_text = tk.StringVar()
+        self.lbl_adv = ttk.Label(root, textvariable=self.adv_text, anchor="w", width=1)
+        self.lbl_adv.grid(row=4, column=0, sticky="ew", padx=12, pady=(6, 0))
         self.progress = ttk.Progressbar(root, mode="determinate")
         self.progress.grid(row=5, column=0, sticky="ew", padx=10, pady=(10, 2))
         self.status = tk.StringVar(value="Pronto.")
@@ -2132,15 +2097,13 @@ class App:
 
         cf = ttk.Frame(root)
         cf.grid(row=7, column=0, sticky="w", padx=10, pady=(6, 12))
-        self.btn_start = ttk.Button(cf, text="Ridimensiona", width=17, command=self.start)
+        self.btn_start = ttk.Button(cf, text="Ridimensiona", width=22, command=self.start)
         self.btn_start.pack(side="left")
-        self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=23, command=self.open_preview)
+        self.btn_preview = ttk.Button(cf, text="Anteprima della qualità...", width=26, command=self.open_preview)
         self.btn_preview.pack(side="left", padx=8)
-        self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=20, command=self.open_out, state="disabled")
+        self.btn_open = ttk.Button(cf, text="Apri cartella di uscita", width=24, command=self.open_out, state="disabled")
         self.btn_open.pack(side="left")
-        self.btn_report = ttk.Button(cf, text="Salva rapporto...", width=15, command=self.save_report, state="disabled")
-        self.btn_report.pack(side="left", padx=(8, 0))
-        self.btn_stop = tk.Button(cf, text="Ferma", width=8, relief="flat", bd=1, font=("Segoe UI", 9, "bold"),
+        self.btn_stop = tk.Button(cf, text="Ferma", width=14, relief="flat", bd=1, font=("Segoe UI", 9, "bold"),
                                   command=self.stop, cursor="hand2")
         self.btn_stop.pack(side="left", padx=(8, 0), ipady=2)
         self.set_stop_button(False)
@@ -2682,7 +2645,6 @@ class App:
 
     def refresh_profiles(self, select=None):
         names = sorted((load_config().get("profili") or {}), key=str.lower)
-        self.cmb_profile.configure(values=names)
         self.profile.set(select if select in names else "")
 
     def save_profile(self):
@@ -2702,6 +2664,21 @@ class App:
         self.refresh_profiles(name)
         self.status.set("Profilo \"%s\" salvato." % name)
 
+    def build_profile_menu(self):
+        m = self.m_prof
+        m.delete(0, "end")
+        names = sorted((load_config().get("profili") or {}), key=str.lower)
+        for n in names:
+            m.add_radiobutton(label=n, variable=self.profile, value=n, command=self.load_profile)
+        if not names:
+            m.add_command(label="(nessun profilo salvato)", state="disabled")
+        m.add_separator()
+        m.add_command(label="Salva come...", command=self.save_profile)
+        dm = tk.Menu(m, tearoff=0)
+        for n in names:
+            dm.add_command(label=n, command=lambda n=n: self.delete_profile(n))
+        m.add_cascade(label="Elimina un profilo", menu=dm, state="normal" if names else "disabled")
+
     def load_profile(self):
         d = (load_config().get("profili") or {}).get(self.profile.get())
         if d is None:
@@ -2710,11 +2687,7 @@ class App:
         self.apply_prefs(d)
         self.status.set("Profilo \"%s\" applicato." % name)
 
-    def delete_profile(self):
-        name = self.profile.get()
-        if not name:
-            messagebox.showinfo(APP_NAME, "Scegli prima il profilo da eliminare.")
-            return
+    def delete_profile(self, name):
         if not messagebox.askyesno(APP_NAME, "Vuoi eliminare il profilo \"%s\"?" % name):
             return
         cfg = load_config()
@@ -2722,7 +2695,7 @@ class App:
             cfg["profili"].pop(name, None)
             save_config(cfg)
         self.refresh_profiles()
-        self.status.set("Profilo eliminato.")
+        self.status.set("Profilo \"%s\" eliminato." % name)
 
     # --- file già presenti nella destinazione
     def ask_conflict(self, example):
@@ -3028,6 +3001,10 @@ class App:
         self.new_hint.set("")
         self.chk_gps.configure(state="normal" if self.keep_meta.get() else "disabled")
         self.update_name_example()
+        adv = self.advanced_summary()
+        self.adv_text.set("Opzioni avanzate: " + " · ".join(adv) if adv else
+                          "Opzioni avanzate: valori di base  (menu Opzioni)")
+        self.lbl_adv.configure(foreground="#534AB7" if adv else "#666")
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
         self.spin_mb.configure(state="normal" if total else "disabled")
@@ -3063,6 +3040,120 @@ class App:
                 w.grid()
             else:
                 w.grid_remove()
+
+    def build_advanced(self):
+        """Finestra "Opzioni avanzate": creata subito ma nascosta; i controlli restano sempre collegati alle stesse variabili."""
+        win = self.adv = tk.Toplevel(self.root)
+        win.withdraw()
+        win.title("Opzioni avanzate")
+        win.transient(self.root)
+        win.resizable(False, False)
+        win.protocol("WM_DELETE_WINDOW", self.hide_advanced)
+        win.bind("<Escape>", lambda e: self.hide_advanced())
+        body = ttk.Frame(win, padding=12)
+        body.pack(fill="both", expand=True)
+
+        g1 = ttk.LabelFrame(body, text="Immagini", padding=(10, 6))
+        g1.pack(fill="x")
+        self.chk_noup = ttk.Checkbutton(g1, text="Non ingrandire le immagini piccole  (solo con \"Adatta entro le dimensioni\")",
+                                        variable=self.no_upscale)
+        self.chk_noup.pack(anchor="w", pady=2)
+        ttk.Checkbutton(g1, text="Correggi la rotazione delle foto (secondo i dati della fotocamera)",
+                        variable=self.rotate).pack(anchor="w", pady=2)
+        sf = ttk.Frame(g1)
+        sf.pack(anchor="w", pady=2)
+        ttk.Checkbutton(sf, text="Rendi più nitide quelle rimpicciolite:", variable=self.sharpen_on,
+                        command=self.update_state).pack(side="left")
+        self.cmb_sharp = ttk.Combobox(sf, textvariable=self.sharpen_level, values=list(SHARPEN_LEVELS),
+                                      state="readonly", width=9)
+        self.cmb_sharp.pack(side="left", padx=6)
+
+        g2 = ttk.LabelFrame(body, text="Nome dei file", padding=(10, 6))
+        g2.pack(fill="x", pady=(10, 0))
+        f1 = ttk.Frame(g2)
+        f1.pack(anchor="w", pady=1)
+        ttk.Radiobutton(f1, text="Originale + suffisso:", variable=self.name_mode, value="suffix",
+                        command=self.update_state).pack(side="left")
+        self.ent_suffix = ttk.Entry(f1, textvariable=self.suffix, width=18)
+        self.ent_suffix.pack(side="left", padx=6)
+        ttk.Label(f1, text="(può restare vuoto)", foreground="#555").pack(side="left")
+        f2 = ttk.Frame(g2)
+        f2.pack(anchor="w", pady=1)
+        ttk.Radiobutton(f2, text="Nuovo nome + numero:", variable=self.name_mode, value="new",
+                        command=self.update_state).pack(side="left")
+        self.ent_newname = ttk.Entry(f2, textvariable=self.new_name, width=18)
+        self.ent_newname.pack(side="left", padx=6)
+        self.new_hint = tk.StringVar()
+        ttk.Radiobutton(g2, text="Data di scatto + numero", variable=self.name_mode, value="date",
+                        command=self.update_state).pack(anchor="w", pady=1)
+        self.lbl_example = ttk.Label(g2, textvariable=self.name_example, foreground="#1a4f8b", wraplength=520, justify="left")
+        self.lbl_example.pack(anchor="w", pady=(6, 0))
+
+        g3 = ttk.LabelFrame(body, text="Altro", padding=(10, 6))
+        g3.pack(fill="x", pady=(10, 0))
+        mf = ttk.Frame(g3)
+        mf.pack(anchor="w", pady=2)
+        ttk.Checkbutton(mf, text="Conserva i dati della foto (data di scatto, fotocamera)",
+                        variable=self.keep_meta, command=self.update_state).pack(side="left")
+        self.chk_gps = ttk.Checkbutton(mf, text="e la posizione GPS", variable=self.keep_gps, command=self.update_state)
+        self.chk_gps.pack(side="left", padx=(16, 0))
+        self.chk_skip = ttk.Checkbutton(g3, text="Salta le immagini che rispettano già dimensioni, formato e peso scelti",
+                                        variable=self.skip_ok, command=self.update_state)
+        self.chk_skip.pack(anchor="w", pady=2)
+
+        bf = ttk.Frame(body)
+        bf.pack(fill="x", pady=(12, 0))
+        ttk.Button(bf, text="Valori di base", command=self.reset_advanced).pack(side="left")
+        ttk.Button(bf, text="Chiudi", command=self.hide_advanced).pack(side="right")
+
+    def show_advanced(self):
+        win = self.adv
+        self.update_state()
+        win.update_idletasks()
+        x = self.root.winfo_rootx() + max(20, (self.root.winfo_width() - win.winfo_reqwidth()) // 2)
+        y = self.root.winfo_rooty() + 60
+        if not win.winfo_viewable():
+            win.geometry("+%d+%d" % (x, y))
+        win.deiconify()
+        win.lift()
+        win.focus_set()
+
+    def hide_advanced(self):
+        self.adv.withdraw()
+
+    ADV_DEFAULTS = {"no_upscale": True, "rotate": True, "sharpen_on": True, "sharpen_level": "Leggera",
+                    "name_mode": "suffix", "suffix": "_ridimensionata", "new_name": "foto_",
+                    "keep_meta": False, "keep_gps": False, "skip_ok": False}
+
+    def reset_advanced(self):
+        v = self.prefs_vars()
+        for k, val in self.ADV_DEFAULTS.items():
+            v[k].set(val)
+        self.update_state()
+
+    def advanced_summary(self):
+        """Elenco delle opzioni avanzate diverse dai valori di base (vuoto se sono tutte di base)."""
+        d, out = self.ADV_DEFAULTS, []
+        if not self.no_upscale.get() and self.resize.get():
+            out.append("ingrandisce le immagini piccole")
+        if not self.rotate.get():
+            out.append("senza correzione della rotazione")
+        if not self.sharpen_on.get():
+            out.append("nitidezza spenta")
+        elif self.sharpen_level.get() != d["sharpen_level"]:
+            out.append("nitidezza %s" % self.sharpen_level.get())
+        mode = self.name_mode.get()
+        if mode == "new":
+            out.append("nuovo nome \"%s\"" % self.new_name.get())
+        elif mode == "date":
+            out.append("nome dalla data di scatto")
+        elif self.suffix.get() != d["suffix"]:
+            out.append("suffisso \"%s\"" % self.suffix.get() if self.suffix.get() else "senza suffisso")
+        if self.keep_meta.get():
+            out.append("dati della foto conservati" + (" con GPS" if self.keep_gps.get() else ""))
+        if self.skip_ok.get():
+            out.append("salta le immagini già a posto")
+        return out
 
     def first_image(self):
         """Prima immagine dell'elenco (per l'esempio dei nomi), senza scandire le cartelle intere."""
@@ -3149,7 +3240,6 @@ class App:
         self.btn_start.configure(state="disabled")
         self.btn_preview.configure(state="disabled")
         self.btn_open.configure(state="disabled")
-        self.btn_report.configure(state="disabled")
         self.set_stop_button(True)
         self.update_info()
 
@@ -3237,7 +3327,6 @@ class App:
         self.begin_work(True)
         self.run_log, self.run_started, self.run_settings = [], time.time(), dict(settings)
         self.run_errors, self.run_status = [], ""
-        self.btn_report.configure(state="disabled")
         self.progress.configure(maximum=1, value=0)
         self.status.set("Ricerca delle immagini...")
         self.save_last_prefs()
@@ -3355,8 +3444,6 @@ class App:
             self.status.set("Fermato: %s." % ("nessuna immagine salvata" if n == 0 else
                                               "1 immagine salvata" if n == 1 else "%d immagini salvate" % n))
             self.run_status = self.status.get()
-            if self.run_log:
-                self.btn_report.configure(state="normal")
             return
         saved = "1 immagine salvata" if ok == 1 else "%d immagini salvate" % ok
         if info:
@@ -3364,8 +3451,6 @@ class App:
         n_err = "1 errore" if len(errors) == 1 else "%d errori" % len(errors)
         self.status.set("Completato: %s, %s." % (saved, n_err))
         self.run_status = self.status.get()
-        if self.run_log:
-            self.btn_report.configure(state="normal")
         if errors and ok == 0 and len(errors) == 1 and errors[0].startswith("Nessuna immagine salvata"):
             self.status.set("Nessuna immagine salvata.")
             messagebox.showwarning(APP_NAME, errors[0])
