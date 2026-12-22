@@ -25,6 +25,7 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 - **Profili e impostazioni ricordate**: salvi le impostazioni con un nome e le richiami in un clic.
 - **Nomi dei file** a scelta (suffisso, nuovo nome + numero, data di scatto + numero), avviso se i file esistono già, nitidezza dopo la riduzione,
   correzione della rotazione e, se vuoi, conservazione dei dati della foto (GPS a parte).
+- **Tema chiaro, scuro o automatico** (segue quello di Windows), dal menu Opzioni > Tema.
 - **Finestra semplice**: le opzioni usate di rado stanno nel menu Opzioni > "Opzioni avanzate", i profili nel menu Profili.
 - **Finestra adattabile**, esempio dei nomi dei file, rapporto finale salvabile e salto delle immagini già a posto.
 - **Molti formati**: JPEG, PNG, HEIC/HEIF (iPhone), WebP, AVIF, TIFF, BMP, GIF, JPEG 2000, PSD e altri.

@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.21 beta"
+APP_VERSION = "0.22 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,12 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.21 beta - 22 dicembre 2026
+CHANGELOG = """## 0.22 beta - 22 dicembre 2026
+- Tema chiaro e scuro: menu Opzioni > Tema, con "Automatico (come Windows)", "Chiaro" e "Scuro". Il cambio è immediato, senza riavviare; con Automatico il programma segue anche il cambio di tema di Windows mentre è aperto.
+- Il tema scuro colora finestra principale, elenco, anteprima della qualità, guida, informazioni e finestre di dialogo del programma, e rende scura la barra del titolo.
+- I messaggi di sistema di Windows e le finestre "Apri" e "Salva con nome" restano chiari, perché le disegna Windows.
+
+## 0.21 beta - 22 dicembre 2026
 - Finestra principale più semplice: le impostazioni usate di rado sono nel menu Opzioni > "Opzioni avanzate..." (non ingrandire le piccole, rotazione, nitidezza, nome dei file, dati della foto e GPS, salto delle immagini già a posto), con il pulsante "Valori di base".
 - I profili passano nel menu Profili: un clic sul nome lo applica subito.
 - Una riga sopra la barra di avanzamento ricorda le opzioni avanzate cambiate.
@@ -679,21 +684,183 @@ def make_text_window(parent, title, size="720x560"):
     buttons.pack(side="bottom", fill="x", padx=10, pady=10)
     frame = ttk.Frame(win)
     frame.pack(fill="both", expand=True, padx=10, pady=(10, 0))
-    txt = tk.Text(frame, wrap="word", padx=14, pady=10, relief="flat",
-                  font=("Segoe UI", 10), spacing1=2, spacing3=2, cursor="arrow")
+    txt = tk.Text(frame, wrap="word", padx=14, pady=10, relief="flat", bg=P("field"), fg=P("fg"),
+                  insertbackground=P("fg"), font=("Segoe UI", 10), spacing1=2, spacing3=2, cursor="arrow")
     sb = ttk.Scrollbar(frame, orient="vertical", command=txt.yview)
     txt.configure(yscrollcommand=sb.set)
     sb.pack(side="right", fill="y")
     txt.pack(side="left", fill="both", expand=True)
     txt.tag_configure("title", font=("Segoe UI", 15, "bold"), spacing3=6)
-    txt.tag_configure("h", font=("Segoe UI", 11, "bold"), spacing1=12, spacing3=4, foreground="#1a4f8b")
-    txt.tag_configure("sub", font=("Segoe UI", 10, "bold"), spacing1=10, foreground="#1a4f8b")
+    txt.tag_configure("h", font=("Segoe UI", 11, "bold"), spacing1=12, spacing3=4, foreground=P("info"))
+    txt.tag_configure("sub", font=("Segoe UI", 10, "bold"), spacing1=10, foreground=P("info"))
     txt.tag_configure("li", lmargin1=12, lmargin2=28)
-    txt.tag_configure("small", font=("Segoe UI", 9), foreground="#555")
+    txt.tag_configure("small", font=("Segoe UI", 9), foreground=P("muted"))
     win.bind("<Escape>", lambda e: win.destroy())
     return win, txt, buttons
 
 LANCZOS = getattr(Image, "Resampling", Image).LANCZOS
+
+# --- temi: chiaro e scuro -------------------------------------------------------------------------
+PALETTES = {
+    "chiaro": dict(bg="#f0f0f0", fg="#1a1a1a", field="#ffffff", muted="#555555", info="#1a4f8b", adv="#534AB7",
+                   err="#b3261e", ok="#1e6b34", low="#9a3412", border="#c9c9c9", list_bg="#e4eefb", list_fg="#12365f",
+                   list_missing="#8a1c1c", box="#ffffff", canvas="#d6d6d6", hdr_o="#e3edf7", hdr_r="#e6f2e8",
+                   sample="#fff4d6", stop_off_bg="#e3d3d1", stop_off_fg="#9a8a88", about_fg="#1f1f1f",
+                   about_line="#b8b8b8", about_link="#1a5fb4", about_small="#7a7a7a",
+                   pixel="#8DB3DE", peso="#86C394", salva="#E2AA78"),
+    "scuro": dict(bg="#202124", fg="#e8e8e8", field="#2b2d30", muted="#a3a3a3", info="#7fb2ee", adv="#a9a2f5",
+                  err="#ff8a80", ok="#6fcf8a", low="#f0a070", border="#4a4d52", list_bg="#243447", list_fg="#9cc3ee",
+                  list_missing="#ff9a9a", box="#2b2d30", canvas="#3a3a3a", hdr_o="#26384a", hdr_r="#27402e",
+                  sample="#4a4120", stop_off_bg="#4a3a38", stop_off_fg="#8a7a78", about_fg="#e8e8e8",
+                  about_line="#555555", about_link="#7fb2ee", about_small="#8a8a8a",
+                  pixel="#4d7fb3", peso="#4f9560", salva="#b8844f"),
+}
+THEME = {"mode": "chiaro"}
+
+
+def P(key):
+    """Colore della palette del tema in uso."""
+    return PALETTES[THEME["mode"]][key]
+
+
+def canvas_rgb():
+    c = P("canvas").lstrip("#")
+    return tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+
+
+def windows_uses_dark():
+    """True se Windows usa il tema scuro per le applicazioni (altrove: sempre False)."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize") as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] == 0
+    except Exception:
+        return False
+
+
+def set_titlebar(win, dark):
+    """Barra del titolo scura su Windows 10/11 (se non riesce, resta com'è)."""
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        win.update_idletasks()
+        hwnd = ctypes.windll.user32.GetParent(win.winfo_id()) or win.winfo_id()
+        val = ctypes.c_int(1 if dark else 0)
+        for attr in (20, 19):
+            if ctypes.windll.dwmapi.DwmSetWindowAttribute(hwnd, attr, ctypes.byref(val), ctypes.sizeof(val)) == 0:
+                break
+    except Exception:
+        pass
+
+
+_orig_toplevel_init = tk.Toplevel.__init__
+
+
+def _themed_toplevel_init(self, *a, **k):
+    _orig_toplevel_init(self, *a, **k)
+    try:
+        self.configure(bg=P("bg"))
+        if THEME["mode"] == "scuro":
+            self.after(20, lambda: set_titlebar(self, True))
+    except Exception:
+        pass
+
+
+tk.Toplevel.__init__ = _themed_toplevel_init
+
+
+def configure_styles(style, orig_theme):
+    """Imposta gli stili ttk del tema in uso (per quello scuro serve il tema 'clam', colorabile)."""
+    dark = THEME["mode"] == "scuro"
+    style.theme_use("clam" if dark else orig_theme)
+    if dark:
+        bg, fg, field, border = P("bg"), P("fg"), P("field"), P("border")
+        btn, hover, dis = "#35383c", "#41454a", "#7a7a7a"
+        style.configure(".", background=bg, foreground=fg, fieldbackground=field, bordercolor=border,
+                        lightcolor=bg, darkcolor=bg, troughcolor=field, focuscolor=bg, insertcolor=fg,
+                        selectbackground="#3d5a80", selectforeground="#ffffff")
+        style.map(".", foreground=[("disabled", dis)], background=[("disabled", bg), ("active", bg)])
+        style.configure("TButton", background=btn, foreground=fg, bordercolor=border, lightcolor=btn, darkcolor=btn,
+                        padding=(8, 3))
+        style.map("TButton", background=[("disabled", bg), ("pressed", "#2c2f33"), ("active", hover)],
+                  foreground=[("disabled", dis)], bordercolor=[("focus", P("info"))])
+        for w in ("TEntry", "TSpinbox", "TCombobox"):
+            style.configure(w, fieldbackground=field, foreground=fg, background=btn, arrowcolor=fg,
+                            bordercolor=border, lightcolor=field, darkcolor=field, insertcolor=fg)
+            style.map(w, fieldbackground=[("disabled", bg), ("readonly", field)], foreground=[("disabled", dis)],
+                      arrowcolor=[("disabled", dis)], background=[("active", hover)])
+        for w in ("TCheckbutton", "TRadiobutton"):
+            style.configure(w, background=bg, foreground=fg, indicatorbackground=field, indicatorforeground=fg,
+                            bordercolor=border, lightcolor=field, darkcolor=field)
+            style.map(w, background=[("active", bg)], foreground=[("disabled", dis)],
+                      indicatorbackground=[("disabled", bg), ("selected", "#3d6fb0"), ("!selected", field)],
+                      indicatorforeground=[("disabled", dis)])
+        style.configure("TLabelframe", background=bg, bordercolor=border, lightcolor=bg, darkcolor=bg)
+        style.configure("TLabelframe.Label", background=bg, foreground=fg)
+        style.configure("TScrollbar", background=btn, troughcolor=bg, bordercolor=bg, arrowcolor=fg,
+                        lightcolor=btn, darkcolor=btn)
+        style.map("TScrollbar", background=[("active", hover)])
+        style.configure("TProgressbar", background="#3d6fb0", troughcolor=field, bordercolor=border,
+                        lightcolor="#3d6fb0", darkcolor="#3d6fb0")
+        style.configure("Treeview", background=field, fieldbackground=field, foreground=fg, bordercolor=border)
+        style.map("Treeview", background=[("selected", "#3d5a80")], foreground=[("selected", "#ffffff")])
+        style.configure("Treeview.Heading", background=btn, foreground=fg, bordercolor=border)
+        style.configure("TSeparator", background=border)
+    style.configure("Summary.TLabel", font=("Segoe UI", 10, "bold"), foreground=P("info"))
+    style.configure("Muted.TLabel", foreground=P("muted"))
+    style.configure("Info.TLabel", foreground=P("info"))
+    style.configure("Err.TLabel", foreground=P("err"))
+    style.configure("Adv.TLabel", foreground=P("adv"))
+
+
+def recolor_tree(w):
+    """Applica la palette in uso ai controlli 'tk' (quelli 'ttk' seguono gli stili)."""
+    try:
+        cls = w.winfo_class()
+        role = getattr(w, "_role", None)
+        if cls in ("Toplevel", "Tk"):
+            w.configure(bg=P("bg"))
+        elif cls == "Frame" and not isinstance(w, ttk.Frame):
+            if role == "bar":
+                w.configure(bg=P(w._key))
+            elif role == "box":
+                w.configure(bg=P("box"), highlightbackground=P("border"))
+            else:
+                w.configure(bg=P("bg"))
+        elif cls == "Canvas":
+            if role == "canvas":
+                w.configure(bg=P("canvas"))
+            elif role is None:
+                w.configure(bg=P("bg"))
+        elif cls == "Listbox":
+            w.configure(bg=P("field"), fg=P("fg"), selectbackground="#3d5a80" if THEME["mode"] == "scuro" else "#0078d7",
+                        selectforeground="#ffffff")
+        elif cls == "Text":
+            w.configure(bg=P("field"), fg=P("fg"), insertbackground=P("fg"))
+            for tag, key in (("h", "info"), ("sub", "info"), ("small", "muted")):
+                w.tag_configure(tag, foreground=P(key))
+        elif cls == "Label" and not isinstance(w, ttk.Label):
+            if role == "box":
+                w.configure(bg=P("box"), fg=P("fg") if not getattr(w, "_fgkey", None) else P(w._fgkey))
+            elif role in ("hdr_o", "hdr_r"):
+                w.configure(bg=P(role), fg=P("fg"))
+        elif cls == "Treeview":
+            w.tag_configure("sample", background=P("sample"), foreground=P("fg"))
+            w.tag_configure("low", foreground=P("low"))
+        elif cls == "Menu":
+            if THEME["mode"] == "scuro":
+                w.configure(bg=P("field"), fg=P("fg"), activebackground="#3d5a80", activeforeground="#ffffff")
+            else:
+                w.configure(bg=P("bg"), fg=P("fg"), activebackground="#0078d7", activeforeground="#ffffff")
+    except Exception:
+        pass
+    for c in w.winfo_children():
+        recolor_tree(c)
+
 
 # Colore pastello della barra laterale di ciascuna sezione
 SECTION_COLORS = {
@@ -777,6 +944,9 @@ L'opzione "Non ingrandire le immagini piccole" (nelle Opzioni avanzate, solo in 
 
 # Profili
 Dal menu Profili, "Salva come..." memorizza con un nome tutte le impostazioni (dimensioni, peso, formato, qualità, opzioni avanzate: non l'elenco né la cartella di destinazione). Un clic sul nome di un profilo lo applica subito, senza riavviare; "Elimina un profilo" lo cancella. Le ultime impostazioni usate vengono ricordate da sole alla riapertura.
+
+# Tema chiaro e scuro
+Dal menu Opzioni > Tema scegli "Automatico (come Windows)", "Chiaro" o "Scuro". Con Automatico il programma usa il tema scuro se Windows è impostato sul tema scuro per le applicazioni, e lo segue anche se lo cambi mentre il programma è aperto. La scelta si applica subito a tutte le finestre aperte ed è ricordata. Restano chiari i messaggi di sistema (quelli con i pulsanti Sì/No) e le finestre "Apri" e "Salva con nome", che sono di Windows, e la riga dei menu File, Opzioni, Profili in alto.
 
 # Opzioni avanzate
 Le impostazioni che non servono sempre stanno nel menu Opzioni, "Opzioni avanzate..." (scorciatoia Ctrl+O): non ingrandire le immagini piccole, correzione della rotazione, nitidezza, nome dei file (suffisso, nuovo nome + numero, data di scatto), dati della foto e GPS, salto delle immagini già a posto. "Valori di base" le riporta tutte alla situazione iniziale. Sopra la barra di avanzamento una riga ricorda a parole le opzioni avanzate che hai cambiato.
@@ -1786,11 +1956,12 @@ def build_view(path, s, entry):
     return orig, res, box, size
 
 
-def render_region(img, ox, oy, kx, ky, region, zx, zy, bg=(214, 214, 214)):
+def render_region(img, ox, oy, kx, ky, region, zx, zy, bg=None):
     """Disegna una porzione dell'originale (coordinate X0, Y0, X1, Y1 dell'originale) alla scala (zx, zy)
     schermo per pixel originale. img è l'immagine da mostrare: un suo pixel x corrisponde al punto
     ox + x / kx dell'originale. Le parti non coperte da img restano grigie."""
     X0, Y0, X1, Y1 = region
+    bg = bg or canvas_rgb()
     out_w, out_h = max(1, round((X1 - X0) * zx)), max(1, round((Y1 - Y0) * zy))
     out = Image.new("RGB", (out_w, out_h), bg)
     ix0, iy0 = max(X0, ox), max(Y0, oy)
@@ -1899,8 +2070,14 @@ class App:
         root.title("%s %s" % (APP_NAME, APP_VERSION))
         root.resizable(False, True)
         pad = {"padx": 10, "pady": 4}
-        style = ttk.Style(root)
-        style.configure("Summary.TLabel", font=("Segoe UI", 10, "bold"), foreground="#1a4f8b")
+        self.style = ttk.Style(root)
+        self.orig_theme = self.style.theme_use()
+        PALETTES["chiaro"]["bg"] = root.cget("bg")   # il tema chiaro resta quello di sistema, com'era prima
+        self.theme_mode = tk.StringVar(value=self.cfg.get("tema", "auto") if self.cfg.get("tema") in ("auto", "chiaro", "scuro") else "auto")
+        THEME["mode"] = self.resolved_theme()
+        configure_styles(self.style, self.orig_theme)
+        root.configure(bg=P("bg"))
+        self.about_win = None
         self.stats = (0, 0)  # (numero immagini, peso complessivo) di tutto l'elenco
 
         # --- menu
@@ -1916,6 +2093,10 @@ class App:
         menubar.add_cascade(label="File", menu=m_file)
         m_opt = tk.Menu(menubar, tearoff=0)
         m_opt.add_command(label="Opzioni avanzate...", command=self.show_advanced, accelerator="Ctrl+O")
+        m_tema = tk.Menu(m_opt, tearoff=0)
+        for label, val in (("Automatico (come Windows)", "auto"), ("Chiaro", "chiaro"), ("Scuro", "scuro")):
+            m_tema.add_radiobutton(label=label, variable=self.theme_mode, value=val, command=self.apply_theme)
+        m_opt.add_cascade(label="Tema", menu=m_tema)
         menubar.add_cascade(label="Opzioni", menu=m_opt)
         self.m_prof = tk.Menu(menubar, tearoff=0, postcommand=self.build_profile_menu)
         menubar.add_cascade(label="Profili", menu=self.m_prof)
@@ -2042,7 +2223,7 @@ class App:
                                           variable=self.allow_shrink, command=self.update_state)
         self.chk_shrink.grid(row=2, column=0, columnspan=3, sticky="w", **pad)
         self.weight_hint = tk.StringVar()
-        ttk.Label(gw, textvariable=self.weight_hint, foreground="#555", wraplength=760, justify="left").pack(
+        ttk.Label(gw, textvariable=self.weight_hint, style="Muted.TLabel", wraplength=760, justify="left").pack(
             anchor="w", padx=10, pady=(0, 8))
 
         # --- salvataggio
@@ -2063,7 +2244,7 @@ class App:
         self.spin_q.grid(row=0, column=3, sticky="w")
         self.clamp_spin(self.spin_q, self.quality, 1, 100, integer=True)
         self.q_hint = tk.StringVar()
-        self.lbl_qhint = ttk.Label(go, textvariable=self.q_hint, foreground="#555")
+        self.lbl_qhint = ttk.Label(go, textvariable=self.q_hint, style="Muted.TLabel")
         self.lbl_qhint.grid(row=0, column=4, sticky="w", **pad)
 
         self.out_dir = tk.StringVar()
@@ -2073,7 +2254,7 @@ class App:
         ttk.Entry(of, textvariable=self.out_dir, width=62).pack(side="left")
         ttk.Button(of, text="Sfoglia...", command=self.browse_out).pack(side="left", padx=10)
         self.out_hint = tk.StringVar()
-        ttk.Label(go, textvariable=self.out_hint, foreground="#555", wraplength=700, justify="left").grid(
+        ttk.Label(go, textvariable=self.out_hint, style="Muted.TLabel", wraplength=700, justify="left").grid(
             row=2, column=1, columnspan=5, sticky="w")
 
         self.suffix = tk.StringVar(value="_ridimensionata")
@@ -2112,6 +2293,10 @@ class App:
 
         self.suffix.trace_add("write", lambda *a: self.update_name_example())
         self.new_name.trace_add("write", lambda *a: self.update_state())
+        recolor_tree(root)
+        if THEME["mode"] == "scuro":
+            root.after(50, lambda: set_titlebar(root, True))
+        root.after(3000, self.theme_poll)
         self.refresh_profiles()
         self.apply_prefs(load_config().get("ultime"))
         self.update_state()
@@ -2143,6 +2328,45 @@ class App:
             webbrowser.open(RELEASES_URL + "/latest")
 
     # --- sezioni con barra laterale colorata
+    def resolved_theme(self):
+        m = self.theme_mode.get()
+        if m == "auto":
+            return "scuro" if windows_uses_dark() else "chiaro"
+        return m
+
+    def apply_theme(self, save=True):
+        """Applica il tema scelto a tutte le finestre aperte, senza riavviare."""
+        THEME["mode"] = self.resolved_theme()
+        if save:
+            self.cfg["tema"] = self.theme_mode.get()
+            save_config(self.cfg)
+        if self.about_win is not None:
+            try:
+                self.about_win.destroy()
+            except Exception:
+                pass
+            self.about_win = None
+        configure_styles(self.style, self.orig_theme)
+        recolor_tree(self.root)
+        self.update_info()
+        self.set_stop_button(self.running or self.busy)
+        self.update_name_example()
+        self.update_state()
+        dark = THEME["mode"] == "scuro"
+        set_titlebar(self.root, dark)
+        for w in self.root.winfo_children():
+            if isinstance(w, tk.Toplevel):
+                set_titlebar(w, dark)
+
+    def theme_poll(self):
+        """Con "Automatico" segue il cambio di tema di Windows mentre il programma è aperto."""
+        try:
+            if self.theme_mode.get() == "auto" and self.resolved_theme() != THEME["mode"]:
+                self.apply_theme(save=False)
+        except Exception:
+            pass
+        self.root.after(3000, self.theme_poll)
+
     def build_scroll_area(self):
         """La parte centrale (elenco e sezioni) sta in un'area scorrevole: se lo schermo è basso compare la barra."""
         root = self.root
@@ -2196,7 +2420,9 @@ class App:
         """Crea una sezione con la barra colorata a sinistra e restituisce il contenitore dei controlli."""
         outer = ttk.Frame(self.body)
         outer.grid(row=row, column=0, sticky="ew", padx=10, pady=2)
-        tk.Frame(outer, bg=SECTION_COLORS[key], width=7).pack(side="left", fill="y", pady=(8, 0))
+        bar = tk.Frame(outer, bg=P(key), width=7)
+        bar._role, bar._key = "bar", key
+        bar.pack(side="left", fill="y", pady=(8, 0))
         lf = ttk.LabelFrame(outer, text=title)
         lf.pack(side="left", fill="both", expand=True)
         return lf
@@ -2495,6 +2721,7 @@ class App:
 
     def show_about(self):
         win = tk.Toplevel(self.root)
+        self.about_win = win
         win.title("Informazioni su %s" % APP_NAME)
         win.resizable(False, False)
         win.transient(self.root)
@@ -2503,19 +2730,19 @@ class App:
         cv.pack()
         texts = []
 
-        def label(y, text, font, fill="#1f1f1f"):
-            item = cv.create_text(W / 2, y, text=text, font=font, fill=fill, justify="center", anchor="n")
+        def label(y, text, font, fill=None):
+            item = cv.create_text(W / 2, y, text=text, font=font, fill=fill or P("about_fg"), justify="center", anchor="n")
             texts.append(item)
             return item
 
         label(46, APP_NAME, ("Segoe UI", 20, "bold"))
         label(90, "Versione %s" % APP_VERSION, ("Segoe UI", 10))
         label(134, "Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso.", ("Segoe UI", 11))
-        cv.create_line(150, 216, W - 150, 216, fill="#b8b8b8")
+        cv.create_line(150, 216, W - 150, 216, fill=P("about_line"))
         label(238, AUTHOR_NAME, ("Segoe UI", 11, "bold"))
         for y, text, url in ((284, "Pagina del progetto su GitHub", GITHUB_URL),
                              (318, "Segnala un problema o un suggerimento", GITHUB_URL + "/issues/new")):
-            item = label(y, text, ("Segoe UI", 10, "underline"), "#1a5fb4")
+            item = label(y, text, ("Segoe UI", 10, "underline"), P("about_link"))
             cv.tag_bind(item, "<Button-1>", lambda e, u=url: webbrowser.open(u))
             cv.tag_bind(item, "<Enter>", lambda e: cv.configure(cursor="hand2"))
             cv.tag_bind(item, "<Leave>", lambda e: cv.configure(cursor=""))
@@ -2524,7 +2751,7 @@ class App:
         ttk.Button(bf, text="OK", width=10, command=win.destroy).pack(side="left", padx=(8, 0))
         cv.create_window(W / 2, H - 46, window=bf)
         cv.create_text(W / 2, H - 14, text="Clicca in un punto della finestra: l'uccellino ti raggiunge.",
-                       font=("Segoe UI", 8), fill="#7a7a7a")
+                       font=("Segoe UI", 8), fill=P("about_small"))
 
         win.update_idletasks()
         perches = []
@@ -2873,7 +3100,7 @@ class App:
         for i, it in enumerate(self.items):
             self.listbox.insert("end", self.item_text(it))
             if it["kind"] == "folder":
-                self.listbox.itemconfig(i, background="#e4eefb", foreground="#8a1c1c" if it.get("missing") else "#12365f")
+                self.listbox.itemconfig(i, background=P("list_bg"), foreground=P("list_missing") if it.get("missing") else P("list_fg"))
             if i in sel:
                 self.listbox.selection_set(i)
         nf = sum(1 for it in self.items if it["kind"] == "folder")
@@ -3004,7 +3231,7 @@ class App:
         adv = self.advanced_summary()
         self.adv_text.set("Opzioni avanzate: " + " · ".join(adv) if adv else
                           "Opzioni avanzate: valori di base  (menu Opzioni)")
-        self.lbl_adv.configure(foreground="#534AB7" if adv else "#666")
+        self.lbl_adv.configure(style="Adv.TLabel" if adv else "Muted.TLabel")
         per_file, total = self.per_file.get(), self.total.get()
         self.spin_kb.configure(state="normal" if per_file else "disabled")
         self.spin_mb.configure(state="normal" if total else "disabled")
@@ -3076,7 +3303,7 @@ class App:
                         command=self.update_state).pack(side="left")
         self.ent_suffix = ttk.Entry(f1, textvariable=self.suffix, width=18)
         self.ent_suffix.pack(side="left", padx=6)
-        ttk.Label(f1, text="(può restare vuoto)", foreground="#555").pack(side="left")
+        ttk.Label(f1, text="(può restare vuoto)", style="Muted.TLabel").pack(side="left")
         f2 = ttk.Frame(g2)
         f2.pack(anchor="w", pady=1)
         ttk.Radiobutton(f2, text="Nuovo nome + numero:", variable=self.name_mode, value="new",
@@ -3086,7 +3313,7 @@ class App:
         self.new_hint = tk.StringVar()
         ttk.Radiobutton(g2, text="Data di scatto + numero", variable=self.name_mode, value="date",
                         command=self.update_state).pack(anchor="w", pady=1)
-        self.lbl_example = ttk.Label(g2, textvariable=self.name_example, foreground="#1a4f8b", wraplength=520, justify="left")
+        self.lbl_example = ttk.Label(g2, textvariable=self.name_example, style="Info.TLabel", wraplength=520, justify="left")
         self.lbl_example.pack(anchor="w", pady=(6, 0))
 
         g3 = ttk.LabelFrame(body, text="Altro", padding=(10, 6))
@@ -3181,9 +3408,9 @@ class App:
         bad = invalid_name_text(self.suffix.get() if mode == "suffix" else self.new_name.get() if mode == "new" else "")
         if bad is not None:
             self.name_example.set("Carattere non ammesso nei nomi dei file: \\ / : * ? \" < > |  (e niente punto o spazio alla fine)")
-            self.lbl_example.configure(foreground="#b3261e")
+            self.lbl_example.configure(style="Err.TLabel")
             return
-        self.lbl_example.configure(foreground="#1a4f8b")
+        self.lbl_example.configure(style="Info.TLabel")
         src = self.first_image()
         name, src_ext = (os.path.splitext(os.path.basename(src))) if src else ("foto", ".jpg")
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
@@ -3223,7 +3450,7 @@ class App:
             self.btn_stop.configure(state="normal", bg="#b3261e", fg="#ffffff", activebackground="#8c1c15",
                                     activeforeground="#ffffff")
         else:
-            self.btn_stop.configure(state="disabled", bg="#e3d3d1", disabledforeground="#9a8a88")
+            self.btn_stop.configure(state="disabled", bg=P("stop_off_bg"), disabledforeground=P("stop_off_fg"))
 
     def begin_work(self, running):
         """Inizia un lavoro lungo: elenco bloccato, Ferma attivo."""
@@ -3912,8 +4139,8 @@ class PreviewWindow:
         self.tree.configure(yscrollcommand=sb.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
         sb.grid(row=0, column=1, sticky="ns")
-        self.tree.tag_configure("sample", background="#fff4d6")
-        self.tree.tag_configure("low", foreground="#9a3412")
+        self.tree.tag_configure("sample", background=P("sample"), foreground=P("fg"))
+        self.tree.tag_configure("low", foreground=P("low"))
         self.tree.bind("<<TreeviewSelect>>", lambda e: self.on_select())
         for i, p in enumerate(self.paths):
             self.tree.insert("", "end", iid=str(i), values=(os.path.basename(p), "", "", ""))
@@ -3928,13 +4155,14 @@ class PreviewWindow:
         self.bar = ttk.Progressbar(left, mode="determinate")
         self.bar.grid(row=3, column=0, sticky="ew", pady=(2, 2))
         self.status = tk.StringVar(value="")
-        ttk.Label(left, textvariable=self.status, wraplength=330, justify="left", foreground="#444").grid(
+        ttk.Label(left, textvariable=self.status, wraplength=330, justify="left", style="Muted.TLabel").grid(
             row=4, column=0, sticky="w")
 
         self.left_col, self.narrow = left, False
         win.bind("<Configure>", self.on_win_configure, add="+")
         self.thumb = tk.Canvas(top, width=self.THUMB_W, height=self.THUMB_H, bg="#262626", highlightthickness=1,
                                highlightbackground="#8a8a8a")
+        self.thumb._role = "thumb"
         self.thumb.grid(row=0, column=1, sticky="nw", padx=(14, 0))
         self.thumb.bind("<ButtonPress-1>", self.t_press)
         self.thumb.bind("<B1-Motion>", self.t_drag)
@@ -3964,30 +4192,37 @@ class PreviewWindow:
             w.bind("<Return>", lambda e: self.apply_fields())
             w.bind("<FocusOut>", lambda e: self.apply_fields())
         self.dims = tk.StringVar()
-        ttk.Label(ctl, textvariable=self.dims, foreground="#444").grid(row=3, column=0, columnspan=8, sticky="w")
-        help_lbl = ttk.Label(ctl, wraplength=330, justify="left", foreground="#444", text=(
+        ttk.Label(ctl, textvariable=self.dims, style="Muted.TLabel").grid(row=3, column=0, columnspan=8, sticky="w")
+        help_lbl = ttk.Label(ctl, wraplength=330, justify="left", style="Muted.TLabel", text=(
             "Trascina la cornice sulla miniatura per spostarla, i bordi e gli angoli per ridimensionarla. "
             "Ctrl + rotella cambia la dimensione, le frecce la spostano (con Maiusc di dieci pixel). "
             "I riquadri mostrano sempre la porzione nella cornice; lo zoom è indicato sotto."))
         if not self.compact:
             help_lbl.grid(row=4, column=0, columnspan=8, sticky="w", pady=(4, 6))
-        box = tk.Frame(ctl, bg="#fff", highlightbackground="#c9c9c9", highlightthickness=1)
+        box = tk.Frame(ctl, bg=P("box"), highlightbackground=P("border"), highlightthickness=1)
+        box._role = "box"
         box.grid(row=5, column=0, columnspan=8, sticky="ew")
-        self.lbl_before = tk.Label(box, bg="#fff", anchor="w", justify="left")
-        self.lbl_after = tk.Label(box, bg="#fff", anchor="w", justify="left", wraplength=330)
-        self.lbl_low = tk.Label(box, bg="#fff", anchor="w", justify="left", fg="#9a3412", wraplength=330)
+        self.lbl_before = tk.Label(box, bg=P("box"), fg=P("fg"), anchor="w", justify="left")
+        self.lbl_after = tk.Label(box, bg=P("box"), fg=P("fg"), anchor="w", justify="left", wraplength=330)
+        self.lbl_low = tk.Label(box, bg=P("box"), anchor="w", justify="left", fg=P("low"), wraplength=330)
+        self.lbl_low._fgkey = "low"
+        self.lbl_after._fgkey = "muted"
         for w in (self.lbl_before, self.lbl_after, self.lbl_low):
+            w._role = "box"
             w.pack(fill="x", padx=8, pady=1)
         # --- riquadri prima / dopo, a tutta larghezza
         panes = ttk.Frame(win, padding=(12, 8, 12, 0))
         panes.grid(row=1, column=0, sticky="nsew")
         panes.columnconfigure((0, 1), weight=1, uniform="p")
         panes.rowconfigure(1, weight=1)
-        self.hdr_o = tk.Label(panes, text="Originale", bg="#e3edf7", anchor="w", padx=10, font=("Segoe UI", 9, "bold"))
-        self.hdr_r = tk.Label(panes, text="Dopo l'elaborazione", bg="#e6f2e8", anchor="w", padx=10,
+        self.hdr_o = tk.Label(panes, text="Originale", bg=P("hdr_o"), fg=P("fg"), anchor="w", padx=10, font=("Segoe UI", 9, "bold"))
+        self.hdr_o._role = "hdr_o"
+        self.hdr_r = tk.Label(panes, text="Dopo l'elaborazione", bg=P("hdr_r"), fg=P("fg"), anchor="w", padx=10,
                               font=("Segoe UI", 9, "bold"))
-        self.cv_o = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
-        self.cv_r = tk.Canvas(panes, bg="#d6d6d6", highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
+        self.hdr_r._role = "hdr_r"
+        self.cv_o = tk.Canvas(panes, bg=P("canvas"), highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
+        self.cv_r = tk.Canvas(panes, bg=P("canvas"), highlightthickness=1, highlightbackground="#8a8a8a", cursor="arrow")
+        self.cv_o._role = self.cv_r._role = "canvas"
         self.info_o, self.info_r = tk.StringVar(), tk.StringVar()
         self.lbl_info_o = ttk.Label(panes, textvariable=self.info_o)
         self.lbl_info_r = ttk.Label(panes, textvariable=self.info_r)
@@ -4008,7 +4243,7 @@ class PreviewWindow:
         ttk.Label(bottom, textvariable=self.where).pack(side="left", padx=10)  # (testo già accorciato)
         ttk.Button(bottom, text="Successiva", command=lambda: self.step(1)).pack(side="left")
         ttk.Button(bottom, text="Chiudi", width=12, command=self.close).pack(side="right")
-        ttk.Label(bottom, foreground="#555", text="Impostazioni della finestra principale, aggiornate in automatico.").pack(side="right", padx=14)
+        ttk.Label(bottom, style="Muted.TLabel", text="Impostazioni della finestra principale, aggiornate in automatico.").pack(side="right", padx=14)
         self.show_message("Nessuna immagine")
         self.draw_thumb()
         self.place_right()
@@ -4177,7 +4412,8 @@ class PreviewWindow:
         self.lbl_before.configure(text="Peso totale prima: %s" % fmt_size(before_all))
         known = [p for p in self.paths if p in self.plan]
         if not known:
-            self.lbl_after.configure(text="Peso totale dopo: non ancora calcolato", fg="#444")
+            self.lbl_after._fgkey = "muted"
+            self.lbl_after.configure(text="Peso totale dopo: non ancora calcolato", fg=P("muted"))
             self.lbl_low.configure(text="")
             return
         after_known = sum(self.plan[p][0] for p in known)
@@ -4185,12 +4421,13 @@ class PreviewWindow:
         complete = len(known) == len(self.paths)
         after = after_known if complete else after_known + after_known / before_known * (before_all - before_known)
         txt = ("Totale dopo: %s" if complete else "Totale previsto (stima): %s") % fmt_size(after)
-        color = "#1e6b34"
+        ckey = "ok"
         if self.s["total"]:
             txt += "  ·  limite %s" % fmt_size(self.s["total_bytes"])
             if complete and after > self.s["total_bytes"]:
-                color = "#b42318"
-        self.lbl_after.configure(text=txt, fg=color)
+                ckey = "err"
+        self.lbl_after._fgkey = ckey
+        self.lbl_after.configure(text=txt, fg=P(ckey))
         lossy = [p for p in known if self.plan[p][3] in LOSSY_SET]
         old = self.low_path
         self.low_path = min(lossy, key=lambda p: (self.plan[p][2], -self.plan[p][1])) if lossy else None
@@ -4790,6 +5027,13 @@ def run_selftest(log_path):
             clean_old_extractions()
             check("pulizia dei componenti lasciati dalle versioni 0.9.8 e 0.9.9",
                   not os.path.exists(nuitka_cache_dir()))
+        # temi: le due palette hanno le stesse voci e i colori sono valori esadecimali
+        try:
+            check("temi: palette complete", set(PALETTES["chiaro"]) == set(PALETTES["scuro"]) and
+                  all(len(v) == 7 and v.startswith("#") for t in PALETTES.values() for v in t.values()))
+            check("tema Automatico: su questo sistema è un tema valido", windows_uses_dark() in (True, False))
+        except Exception:
+            check("temi:\n" + traceback.format_exc(), False)
         # novità 0.19: nomi, nitidezza, dati della foto, file già presenti
         try:
             o2 = os.path.join(tmp, "out19")
