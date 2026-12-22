@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.22 beta"
+APP_VERSION = "0.22.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -218,7 +218,12 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.22 beta - 22 dicembre 2026
+CHANGELOG = """## 0.22.1 beta - 22 dicembre 2026
+- Dati della foto e dati GPS ora si scelgono separatamente: "Elimina i dati della foto (data di scatto, fotocamera)" ed "Elimina i dati GPS", entrambi spuntati di base, come prima. Si può quindi tenere il GPS e togliere il resto, o il contrario.
+- "Salta le immagini già a posto" è sempre selezionabile. Se non c'è nulla da modificare, il lavoro lo dice e non crea copie inutili. Un'immagine con dati da eliminare viene comunque rielaborata.
+- Le impostazioni e i profili salvati prima si convertono da soli.
+
+## 0.22 beta - 22 dicembre 2026
 - Tema chiaro e scuro: menu Opzioni > Tema, con "Automatico (come Windows)", "Chiaro" e "Scuro". Il cambio è immediato, senza riavviare; con Automatico il programma segue anche il cambio di tema di Windows mentre è aperto.
 - Il tema scuro colora finestra principale, elenco, anteprima della qualità, guida, informazioni e finestre di dialogo del programma, e rende scura la barra del titolo.
 - I messaggi di sistema di Windows e le finestre "Apri" e "Salva con nome" restano chiari, perché le disegna Windows.
@@ -988,7 +993,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
   - Nuovo nome + numero: tutte le immagini prendono un nome nuovo con numero progressivo di almeno tre cifre, nell'ordine dell'elenco (es. "viaggio_001.jpg", "viaggio_002.jpg").
   - Data di scatto + numero: il nome è la data in cui è stata scattata la foto, con un numero per ogni giorno (es. "2026-08-14_001.jpg"). Se la foto non ha la data, si usa quella dell'ultima modifica del file.
   Sotto i tre modi una riga di esempio mostra il risultato con la prima immagine dell'elenco. I caratteri \\ / : * ? " < > | non si possono usare nei nomi: la riga diventa rossa e il programma avvisa prima di iniziare.
-- Conserva i dati della foto: di base data di scatto, fotocamera e simili vengono tolti dalle nuove immagini. Spuntando la casella restano (in JPEG, PNG e WebP); la posizione GPS resta solo se spunti anche "e la posizione GPS". Se stai per condividere le foto online, di solito conviene lasciare tutto tolto.
+- Dati della foto e GPS (Opzioni avanzate): le caselle "Elimina i dati della foto (data di scatto, fotocamera)" ed "Elimina i dati GPS" sono indipendenti e spuntate di base, quindi nelle nuove immagini non resta nulla. Togliendo una spunta quei dati restano (in JPEG, PNG e WebP): per esempio solo "Elimina i dati GPS" spuntata conserva data e fotocamera ma toglie la posizione; solo "Elimina i dati della foto" spuntata conserva soltanto la posizione. Se stai per condividere le foto online, di solito conviene lasciare tutto tolto, e almeno il GPS.
 - File già esistenti: se nella destinazione c'è già un file con lo stesso nome, il programma si ferma e chiede una volta sola, per tutto il lavoro: "Sostituisci tutti", "Tieni entrambi" (il nuovo file prende _1, _2... dopo il nome) o "Annulla".
 
 ## Quale formato scegliere?
@@ -1001,7 +1006,7 @@ Normalmente il programma rispetta il peso abbassando solo la qualità, fino a un
 Nel dubbio, usa JPEG.
 
 # Salta le immagini già a posto
-Nelle Opzioni avanzate, la casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti" (spenta di base) evita di rielaborare ciò che è già come lo vuoi. Un'immagine viene saltata se: non cambierebbe di dimensioni, è già nel formato di uscita, rispetta il peso massimo per immagine e non ha dati della foto da togliere (le foto di fotocamere e telefoni di solito li hanno, quindi non vengono saltate a meno che tu scelga di conservarli). Con il peso massimo totale si salta solo se tutte le immagini insieme lo rispettano già. Le immagini saltate non vengono copiate né rinominate; al termine il riepilogo indica quante erano già a posto. La casella è disattivata quando non c'è nulla da controllare (dimensioni originali, nessun limite, formato "Come l'originale").
+Nelle Opzioni avanzate, la casella "Salta le immagini che rispettano già dimensioni, formato e peso scelti" (spenta di base) evita di rielaborare ciò che è già come lo vuoi. Un'immagine viene saltata se: non cambierebbe di dimensioni, è già nel formato di uscita, rispetta il peso massimo per immagine e non ha dati da eliminare secondo le due caselle "Elimina" (le foto di fotocamere e telefoni di solito ne hanno, quindi non vengono saltate a meno che tu scelga di conservarli). Con il peso massimo totale si salta solo se tutte le immagini insieme lo rispettano già. Le immagini saltate non vengono copiate né rinominate; al termine il riepilogo indica quante erano già a posto. La casella è sempre selezionabile; se non hai chiesto nessuna modifica (dimensioni originali, nessun limite, formato originale, nessun dato da eliminare) tutte le immagini risultano già a posto e il lavoro lo dice senza creare copie.
 
 # 5. Avvia e Ferma
 Premi "Ridimensiona". La barra mostra l'avanzamento; al termine viene indicato quante immagini sono state salvate. Con "Apri cartella di uscita" vedi subito i risultati.
@@ -1050,7 +1055,7 @@ Il programma installato si trova nella cartella personale (AppData\\Local\\Progr
 - La trasparenza viene mantenuta in PNG, WebP, AVIF, HEIC, TIFF, GIF, JPEG 2000 e TGA; in JPEG e BMP le parti trasparenti diventano bianche.
 - Delle immagini animate (GIF, WebP, APNG) viene salvato solo il primo fotogramma; dei file con più pagine (TIFF) solo la prima pagina.
 - Il profilo colore delle immagini viene conservato, quando il formato di destinazione lo permette.
-- I dati EXIF (data di scatto, fotocamera, posizione GPS) di base non vengono copiati nelle nuove immagini: vedi "Conserva i dati della foto" nelle Opzioni avanzate.
+- I dati EXIF (data di scatto, fotocamera, posizione GPS) di base non vengono copiati nelle nuove immagini: vedi "Elimina i dati della foto" ed "Elimina i dati GPS" nelle Opzioni avanzate.
 - Le immagini a 16 bit per canale vengono salvate a 8 bit.
 """
 
@@ -1132,17 +1137,23 @@ def sharpen_img(im, level):
     return im.filter(flt) if im.mode in ("RGB", "L") else im
 
 
-def photo_exif(im, rotated, keep_gps):
-    """Dati della foto da conservare (data, fotocamera, ecc.). L'orientamento è già applicato ai pixel.
-    La posizione GPS e le note del costruttore (grandi) restano fuori, tranne il GPS se richiesto."""
+def photo_exif(im, rotated, strip_data, strip_gps):
+    """Dati della foto da conservare, secondo le due scelte indipendenti: togliere i dati della foto (data,
+    fotocamera, ecc.) e/o la posizione GPS. L'orientamento è già applicato ai pixel.
+    Restituisce None se non resta nulla da scrivere."""
     try:
         ex = im.getexif()
         if not len(ex):
             return None
-        exif_ifd = ex.get_ifd(0x8769)
         gps = ex.get_ifd(0x8825)
-        exif_ifd.pop(0x927C, None)      # MakerNote
-        if not keep_gps:
+        if strip_data:
+            if strip_gps or not len(gps):
+                return None
+            solo_gps = Image.Exif()      # restano soltanto i dati GPS
+            solo_gps.get_ifd(0x8825).update(dict(gps))
+            return solo_gps
+        ex.get_ifd(0x8769).pop(0x927C, None)   # note del costruttore (MakerNote): grandi e inutili
+        if strip_gps:
             gps.clear()
             ex.pop(0x8825, None)
         if rotated:
@@ -1204,7 +1215,7 @@ def encode(img, fmt, quality, icc=None):
     if fmt in ("JPEG", "PNG", "WEBP", "TIFF", "AVIF", "HEIF", "JPEG2000") and icc_matches(icc, img.mode):
         kw["icc_profile"] = icc
     if exif is not None and fmt in ("JPEG", "PNG", "WEBP"):
-        kw["exif"] = exif
+        kw["exif"] = exif.tobytes() if (fmt == "PNG" and isinstance(exif, Image.Exif)) else exif   # PNG ignora un Exif "vuoto" al primo livello
     buf = io.BytesIO()
     img.save(buf, fmt, **kw)
     return buf.getvalue()
@@ -1371,7 +1382,8 @@ def load_base(path, s, scale=1.0):
             raise ValueError("il risultato sarebbe troppo grande (%d megapixel): immagine saltata" % round(w * h / 1e6))
         tw, th = max(1, round(w * scale)), max(1, round(h * scale))
         f = max(tw / (box[2] - box[0]), th / (box[3] - box[1]))  # pixel finali per pixel sorgente
-        exif_out = photo_exif(im, rot, s.get("keep_gps")) if s.get("keep_meta") else None
+        sd, sg = s.get("strip_data", True), s.get("strip_gps", True)
+        exif_out = photo_exif(im, rot, sd, sg) if not (sd and sg) else None
         if f <= 0.5 and im.format in ("JPEG", "MPO"):
             im.draft(None, (math.ceil(raw_w * f), math.ceil(raw_h * f)))
         dec_w, dec_h = im.size  # dimensioni effettivamente decodificate (prima della rotazione)
@@ -1506,8 +1518,8 @@ def describe_settings(s):
                                        "date": "data di scatto + numero"}.get(nm, nm)))
     lines.append("Rotazione corretta: %s" % ("sì" if s.get("rotate", True) else "no"))
     lines.append("Nitidezza dopo la riduzione: %s" % (s.get("sharpen") or "no"))
-    lines.append("Dati della foto: %s" % ("conservati" + (" con posizione GPS" if s.get("keep_gps") else "")
-                                           if s.get("keep_meta") else "tolti"))
+    lines.append("Dati della foto: %s" % ("tolti" if s.get("strip_data", True) else "conservati"))
+    lines.append("Dati GPS: %s" % ("tolti" if s.get("strip_gps", True) else "conservati"))
     if s.get("skip_ok"):
         lines.append("Immagini già a posto: saltate")
     return lines
@@ -1551,9 +1563,10 @@ def already_ok(path, s):
             try:
                 ex = im.getexif()
                 orient = ex.get(0x0112, 1)
-                has_meta = bool(len(ex)) or "exif" in im.info
+                has_gps = bool(len(ex.get_ifd(0x8825)))
+                has_data = any(k != 0x8825 for k in ex.keys())
             except Exception:
-                orient, has_meta = 1, False
+                orient, has_gps, has_data = 1, False, False
             if getattr(im, "n_frames", 1) > 1:
                 return None  # animazioni e file con più pagine: si elaborano sempre
         if s.get("rotate", True) and orient not in (1, None, 0):
@@ -1568,8 +1581,8 @@ def already_ok(path, s):
             want = s["out_fmt"]
         if want != ORIGINAL and want != fmt:
             return None
-        if has_meta and not s.get("keep_meta"):
-            return None  # i dati della foto vanno tolti: serve riscrivere il file
+        if (has_data and s.get("strip_data", True)) or (has_gps and s.get("strip_gps", True)):
+            return None  # ci sono dati da togliere: serve riscrivere il file
         if s["per_file"] and os.path.getsize(path) > s["max_kb"] * 1024:
             return None
         return "dimensioni, formato e peso già adatti"
@@ -1619,14 +1632,18 @@ def process_all(jobs, s, report=lambda kind, val: None, plan=None, prog=None):
             _report(kind, val)
     log = s.get("_log") if plan is None else None   # registro per il rapporto finale
     skipped = []
-    if plan is None and s.get("skip_ok") and not (not s["resize"] and not (s["per_file"] or s["total"]) and s["out_fmt"] == ORIGINAL):
+    if plan is None and s.get("skip_ok"):
+        no_criteria = (not s["resize"] and not (s["per_file"] or s["total"]) and s["out_fmt"] == ORIGINAL
+                       and not s.get("strip_data", True) and not s.get("strip_gps", True))
         jobs, skipped = split_already_ok(jobs, s, report)
         n = len(jobs)
         if log is not None:
             for j in skipped:
                 log.append(("skip", j[0], "già a posto"))
         if not jobs:
-            return written, errors, "già a posto: %d" % len(skipped) if skipped else "", None
+            if no_criteria and skipped:
+                return written, errors, "nessuna modifica richiesta: tutte già a posto (%d)" % len(skipped), None
+            return written, errors, ("già a posto: %d" % len(skipped)) if skipped else "", None
     names = make_names(jobs, s) if plan is None else {}
     conflict = s.get("_conflict") if plan is None else None
     out_dirs = set()
@@ -2262,8 +2279,8 @@ class App:
         self.new_name = tk.StringVar(value="foto_")
         self.name_example = tk.StringVar()
         self._ex_cache = {}
-        self.keep_meta = tk.BooleanVar(value=False)
-        self.keep_gps = tk.BooleanVar(value=False)
+        self.strip_data = tk.BooleanVar(value=True)
+        self.strip_gps = tk.BooleanVar(value=True)
         self.skip_ok = tk.BooleanVar(value=False)
         self.build_advanced()
 
@@ -2830,7 +2847,7 @@ class App:
                 "sharpen_level": self.sharpen_level, "per_file": self.per_file, "max_kb": self.max_kb,
                 "total": self.total, "total_mb": self.total_mb, "allow_shrink": self.allow_shrink,
                 "quality": self.quality, "suffix": self.suffix, "name_mode": self.name_mode,
-                "new_name": self.new_name, "keep_meta": self.keep_meta, "keep_gps": self.keep_gps,
+                "new_name": self.new_name, "strip_data": self.strip_data, "strip_gps": self.strip_gps,
                 "skip_ok": self.skip_ok}
 
     def get_prefs(self):
@@ -2853,6 +2870,9 @@ class App:
                     v.set(d[k])
                 except (tk.TclError, ValueError, TypeError):
                     pass
+        if "strip_data" not in d and "keep_meta" in d:    # profili salvati prima della 0.22.1
+            self.strip_data.set(not d["keep_meta"])
+            self.strip_gps.set(not (d["keep_meta"] and d.get("keep_gps")))
         if d.get("mode") not in self.modes:
             self.mode.set(self.modes[0])
         if self.sharpen_level.get() not in SHARPEN_LEVELS:
@@ -3226,7 +3246,6 @@ class App:
         self.ent_newname.configure(state="normal" if mode == "new" else "disabled")
         nm = (self.new_name.get() or "")[:20]
         self.new_hint.set("")
-        self.chk_gps.configure(state="normal" if self.keep_meta.get() else "disabled")
         self.update_name_example()
         adv = self.advanced_summary()
         self.adv_text.set("Opzioni avanzate: " + " · ".join(adv) if adv else
@@ -3236,8 +3255,7 @@ class App:
         self.spin_kb.configure(state="normal" if per_file else "disabled")
         self.spin_mb.configure(state="normal" if total else "disabled")
         limited = per_file or total
-        useful = resize or limited or self.fmt_pixel != ORIGINAL
-        self.chk_skip.configure(state="normal" if useful else "disabled")
+        self.chk_skip.configure(state="normal")
         self.chk_shrink.configure(state="normal" if limited else "disabled")
 
         if not limited:
@@ -3320,10 +3338,10 @@ class App:
         g3.pack(fill="x", pady=(10, 0))
         mf = ttk.Frame(g3)
         mf.pack(anchor="w", pady=2)
-        ttk.Checkbutton(mf, text="Conserva i dati della foto (data di scatto, fotocamera)",
-                        variable=self.keep_meta, command=self.update_state).pack(side="left")
-        self.chk_gps = ttk.Checkbutton(mf, text="e la posizione GPS", variable=self.keep_gps, command=self.update_state)
-        self.chk_gps.pack(side="left", padx=(16, 0))
+        ttk.Checkbutton(mf, text="Elimina i dati della foto (data di scatto, fotocamera)",
+                        variable=self.strip_data, command=self.update_state).pack(side="left")
+        ttk.Checkbutton(mf, text="Elimina i dati GPS", variable=self.strip_gps,
+                        command=self.update_state).pack(side="left", padx=(16, 0))
         self.chk_skip = ttk.Checkbutton(g3, text="Salta le immagini che rispettano già dimensioni, formato e peso scelti",
                                         variable=self.skip_ok, command=self.update_state)
         self.chk_skip.pack(anchor="w", pady=2)
@@ -3350,7 +3368,7 @@ class App:
 
     ADV_DEFAULTS = {"no_upscale": True, "rotate": True, "sharpen_on": True, "sharpen_level": "Leggera",
                     "name_mode": "suffix", "suffix": "_ridimensionata", "new_name": "foto_",
-                    "keep_meta": False, "keep_gps": False, "skip_ok": False}
+                    "strip_data": True, "strip_gps": True, "skip_ok": False}
 
     def reset_advanced(self):
         v = self.prefs_vars()
@@ -3376,8 +3394,10 @@ class App:
             out.append("nome dalla data di scatto")
         elif self.suffix.get() != d["suffix"]:
             out.append("suffisso \"%s\"" % self.suffix.get() if self.suffix.get() else "senza suffisso")
-        if self.keep_meta.get():
-            out.append("dati della foto conservati" + (" con GPS" if self.keep_gps.get() else ""))
+        if not self.strip_data.get():
+            out.append("dati della foto conservati")
+        if not self.strip_gps.get():
+            out.append("dati GPS conservati")
         if self.skip_ok.get():
             out.append("salta le immagini già a posto")
         return out
@@ -3531,7 +3551,7 @@ class App:
         label_to_fmt = {f[0]: f[1] for f in OUT_FORMATS}
         return {
             "rotate": self.rotate.get(), "sharpen": self.sharpen_level.get() if self.sharpen_on.get() else None,
-            "keep_meta": self.keep_meta.get(), "keep_gps": self.keep_meta.get() and self.keep_gps.get(),
+            "strip_data": self.strip_data.get(), "strip_gps": self.strip_gps.get(),
             "name_mode": self.name_mode.get(), "new_name": self.new_name.get(), "skip_ok": self.skip_ok.get(),
             "resize": self.resize.get(), "tw": tw, "th": th, "mode": mode,
             "no_upscale": self.no_upscale.get(),
@@ -5038,14 +5058,17 @@ def run_selftest(log_path):
         try:
             o2 = os.path.join(tmp, "out19")
             s19 = dict(base, max_kb=0, out_fmt=ORIGINAL, name_mode="new", new_name="p_", sharpen="Media",
-                       rotate=True, keep_meta=False, keep_gps=False)
+                       rotate=True, strip_data=True, strip_gps=True)
             r19 = process_all([(os.path.join(src, "foto.jpg"), o2)], s19)
             check("nuovo nome + numero e nitidezza", r19[0] == 1 and os.path.isfile(os.path.join(o2, "p_001.jpg")))
             r19 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, _conflict=lambda p: "both"))
             check("file già presente: tieni entrambi", os.path.isfile(os.path.join(o2, "p_001_1.jpg")))
             r20 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, resize=False, name_mode="suffix",
-                              suffix="_x", skip_ok=True, sharpen=None, keep_meta=False, _log=[]))
-            check("salta le immagini già a posto (solo formato originale: casella ignorata)", r20[0] == 1)
+                              suffix="_x", skip_ok=True, sharpen=None, strip_data=True, strip_gps=True, _log=[]))
+            check("salta le immagini già a posto (foto senza dati: saltata)", r20[0] == 0)
+            r20 = process_all([(os.path.join(src, "foto.jpg"), o2)], dict(s19, resize=False, name_mode="suffix",
+                              suffix="_y", skip_ok=True, sharpen=None, strip_data=False, strip_gps=False, _log=[]))
+            check("salto selezionabile anche senza criteri", r20[0] == 0 and "nessuna modifica" in r20[2])
             rep = make_report(dict(s19), [("ok", "a.jpg", "b.jpg", 2048, 1024)], [], "Completato", time.time())
             check("rapporto finale", "a.jpg" in rep and "RISULTATO" in rep)
             check("caratteri non validi nei nomi", invalid_name_text("a:b") is not None and invalid_name_text("ok") is None)
