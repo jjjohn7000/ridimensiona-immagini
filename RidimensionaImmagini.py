@@ -5696,8 +5696,9 @@ def run_selftest(log_path):
                         fh.write(b"MZ" + os.urandom(2000))
                     zp = os.path.join(pk, "p.zip")
                     make_install_package(zp, ("file", fake), False, True, True)
-                    zn = zipfile.ZipFile(zp).namelist()
-                    bat = zipfile.ZipFile(zp).read([n for n in zn if n.endswith("Installa.bat")][0])
+                    with zipfile.ZipFile(zp) as zf_test:     # chiuso subito: su Windows un file aperto non si cancella
+                        zn = zf_test.namelist()
+                        bat = zf_test.read([n for n in zn if n.endswith("Installa.bat")][0])
                     ev = threading.Event()
                     ev.set()
                     try:
@@ -5707,8 +5708,8 @@ def run_selftest(log_path):
                         cancelled = not os.path.exists(os.path.join(pk, "q.zip")) and not os.path.exists(os.path.join(pk, "q.zip.parte"))
                     check("pacchetto di installazione", len(zn) == 3 and any(n.endswith("Programma/RidimensionaImmagini.exe") for n in zn)
                           and bat.isascii() and b"\r\n" in bat and cancelled and package_source() is None)
-            except Exception as e:
-                check("pacchetto di installazione: %s" % e, False)
+            except Exception:
+                check("pacchetto di installazione:\n" + traceback.format_exc(), False)
             b2 = Bird(c, [(800, 1000, 700)], ia["size"], random.Random(2))
             b2.launch(100, 100)
             for _ in range(14):
