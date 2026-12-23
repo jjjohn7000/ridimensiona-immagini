@@ -30,10 +30,10 @@ import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 from tkinter import font as tkfont
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.23 beta"
+APP_VERSION = "0.23.1 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -109,15 +109,24 @@ def make_splash_image(scale=1.0):
     text(208, 156, "Caricamento in corso\u2026", False, 15, (160, 166, 176, 255))
     return big.resize((w, h), Image.LANCZOS).convert("RGB")
 
-# --- finestra Informazioni: tavola pastello (immagini e caratteri vengono dalle cartelle "info" e "font")
+# --- finestra Informazioni: tavola pastello con il passero a pezzi (cartelle "info" e "font")
 INFO_W, INFO_H = 705, 507                       # dimensioni a 96 dpi; le immagini di partenza sono a grandezza doppia
-INFO_AUTHOR = "ORLANDO Giovanni"
 INFO_INK, INFO_PAPER = (0x5b, 0x4b, 0x63), (0xfb, 0xf1, 0xea)
-INFO_FADE = 0.16                                # quanto resta visibile il disegno quando l'uccellino è vivo
-INFO_CLICKS, INFO_CLICK_SECS = 5, 3.0           # clic sull'uccellino, da dare entro questo tempo
-# disegno dell'uccellino inciso nella tavola, in coordinate a grandezza doppia: scala, angolo in alto a sinistra,
-# punto dove poggiano le zampe
-INFO_BIRD_K, INFO_BIRD_POS, INFO_BIRD_FEET = 0.4525, (931.7, 199.7), (330, 645)
+INFO_CLICKS, INFO_CLICK_SECS = 5, 3.0           # clic sul passero, da dare entro questo tempo
+INFO_PARTS = ("ala_lontana", "zampe", "corpo", "ala")      # ordine di disegno
+INFO_S_REST, INFO_S_FLY = 0.68, 0.29            # scala del disegno: nella tavola e in volo
+INFO_PIVOT = (110.0, 110.0)                     # centro di rotazione e di posizione del disegno
+INFO_FEET = (100.0, 203.0)                      # punto dei piedi
+INFO_REST_CENTER = (544.8, 178.8)               # centro del passero nella tavola (unità della finestra a 96 dpi)
+INFO_WAKE_TO = (470.0, 205.0)                   # dove arriva il centro al risveglio
+INFO_WAKE_SECS, INFO_BACK_SECS = 2.0, 1.87
+INFO_VERSION_BOX = (70, 168, 420, 216)          # nello sfondo: dove c'è scritta la versione (a grandezza doppia)
+INFO_LINKS_2X = (((80, 553, 466, 590), "https://github.com/jjjohn7000/ridimensiona-immagini"),
+                 ((80, 601, 598, 638), "https://github.com/jjjohn7000/ridimensiona-immagini/issues/new"))
+INFO_BUTTONS_2X = {"update": (764, 888, 1164, 964), "ok": (1188, 888, 1336, 964)}
+# scritte sulle quali si posa il passero: (x sinistra, x destra, bordo superiore delle lettere), a grandezza doppia
+INFO_PERCHES_2X = ((86, 746, 87), (81, 373, 180), (83, 664, 298), (83, 705, 417), (81, 387, 500),
+                   (80, 465, 553), (80, 597, 601), (81, 713, 693))
 
 
 def info_rgb_hex(c):
@@ -136,15 +145,72 @@ def info_font(name, px):
     return ImageFont.truetype(resource_path("font/%s.ttf" % name), max(1, int(round(px))))
 
 
+def info_smooth(q):
+    """s(q) = 3q^2 - 2q^3, con q fra 0 e 1."""
+    q = 0.0 if q < 0 else 1.0 if q > 1 else q
+    return q * q * (3 - 2 * q)
+
+
+# trasformazioni affini (a, b, c, d, e, f): x' = a x + b y + c,  y' = d x + e y + f
+def aff_mul(m, n):
+    """Prima n, poi m."""
+    a, b, c, d, e, f = m
+    A, B, C, D, E, F = n
+    return (a * A + b * D, a * B + b * E, a * C + b * F + c, d * A + e * D, d * B + e * E, d * C + e * F + f)
+
+
+def aff_inv(m):
+    a, b, c, d, e, f = m
+    det = a * e - b * d
+    ia, ib, id_, ie = e / det, -b / det, -d / det, a / det
+    return (ia, ib, -(ia * c + ib * f), id_, ie, -(id_ * c + ie * f))
+
+
+def aff_rot(deg, cx, cy):
+    """Rotazione di deg gradi attorno a (cx, cy); positiva in senso orario sullo schermo (y verso il basso)."""
+    r = math.radians(deg)
+    co, si = math.cos(r), math.sin(r)
+    return (co, -si, cx - co * cx + si * cy, si, co, cy - si * cx - co * cy)
+
+
+def aff_points(src, dst):
+    """L'affine che porta i tre punti src nei tre punti dst."""
+    (x0, y0), (x1, y1), (x2, y2) = src
+    det = x0 * (y1 - y2) - y0 * (x1 - x2) + (x1 * y2 - x2 * y1)
+
+    def solve(v0, v1, v2):
+        a = (v0 * (y1 - y2) - y0 * (v1 - v2) + (v1 * y2 - v2 * y1)) / det
+        b = (x0 * (v1 - v2) - v0 * (x1 - x2) + (x1 * v2 - x2 * v1)) / det
+        c = (x0 * (y1 * v2 - y2 * v1) - y0 * (x1 * v2 - x2 * v1) + v0 * (x1 * y2 - x2 * y1)) / det
+        return a, b, c
+    a, b, c = solve(dst[0][0], dst[1][0], dst[2][0])
+    d, e, f = solve(dst[0][1], dst[1][1], dst[2][1])
+    return (a, b, c, d, e, f)
+
+
+def aff_apply(m, x, y):
+    return m[0] * x + m[1] * y + m[2], m[3] * x + m[4] * y + m[5]
+
+
+WING_CLOSED = ((64, 84), (214, 163), (108, 146))
+WING_OPEN = ((66, 90), (214, 2), (182, 112))
+
+
+def info_wing_matrix(o, angle):
+    """Ala (o = apertura da 0 a 1, angle = battito in gradi): da chiusa ad aperta, poi ruotata attorno alla spalla."""
+    pts = [(c[0] + (a[0] - c[0]) * o, c[1] + (a[1] - c[1]) * o) for c, a in zip(WING_CLOSED, WING_OPEN)]
+    return aff_mul(aff_rot(angle, 74.0, 92.0), aff_points(WING_CLOSED, pts))
+
+
 def info_put_text(img, xy, t, name, px, fill, anchor="ls"):
     """Scrive il testo in grande e lo riduce: le lettere restano ben spaziate anche a dimensioni piccole.
-    Restituisce il rettangolo delle lettere (come getbbox con la stessa ancora, in pixel dell'immagine)."""
+    Restituisce il rettangolo delle lettere (in pixel dell'immagine)."""
     k = 4
     ft = info_font(name, px * k)
     l, t0, r, b = ft.getbbox(t, anchor=anchor)
     pad = 4
     w, h = int((r - l) / k) + 2 * pad + 2, int((b - t0) / k) + 2 * pad + 2
-    ox = int(math.floor(xy[0] + l / k)) - pad          # angolo in alto a sinistra dell'area, nell'immagine
+    ox = int(math.floor(xy[0] + l / k)) - pad
     oy = int(math.floor(xy[1] + t0 / k)) - pad
     mask = Image.new("L", (w * k, h * k), 0)
     ImageDraw.Draw(mask).text(((xy[0] - ox) * k, (xy[1] - oy) * k), t, font=ft, fill=255, anchor=anchor)
@@ -153,89 +219,172 @@ def info_put_text(img, xy, t, name, px, fill, anchor="ls"):
     return (xy[0] + l / k, xy[1] + t0 / k, xy[0] + r / k, xy[1] + b / k)
 
 
+class InfoBird:
+    """Il passero della tavola, a pezzi: li compone a ogni fotogramma con Pillow (trasformazioni affini, ricampionamento
+    di qualità) e restituisce un'immagine con la trasparenza. Due serie di pezzi: linee 'tavola' e linee più spesse 'volo'."""
+
+    K = 2                                        # il disegno si compone al doppio e poi si riduce: bordi lisci
+    PAD = 5
+
+    def __init__(self, s):
+        self.s = s
+        self.src = {}
+        self.ext = {}
+        for var in ("tavola", "volo"):
+            for part in INFO_PARTS:
+                im = Image.open(resource_path("info/parti/%s_%s.png" % (part, var))).convert("RGBA")
+                self.src[(var, part)] = im.convert("RGBa")
+                bb = im.getchannel("A").getbbox()     # rettangolo occupato dal pezzo, in unità del disegno
+                self.ext[(var, part)] = (bb[0] / 3.0 - 11, bb[1] / 3.0 - 11, bb[2] / 3.0 - 9, bb[3] / 3.0 - 9)
+        self.cache = {}
+        self.last_alpha = None
+        self.last_origin = (0, 0)
+
+    def level(self, px_per_unit):
+        """Risoluzione dei pezzi ridotti da usare: la più piccola che non costringe a ingrandire."""
+        i = 0
+        while 3.0 * (0.8 ** (i + 1)) >= px_per_unit and i < 14:
+            i += 1
+        return i
+
+    def piece(self, var, part, lvl):
+        key = (var, part, lvl)
+        if key not in self.cache:
+            src = self.src[(var, part)]
+            f = 0.8 ** lvl
+            self.cache[key] = src if lvl == 0 else src.resize((max(1, int(round(src.width * f))), max(1, int(round(src.height * f)))), Image.LANCZOS)
+        return self.cache[key], 3.0 * (0.8 ** lvl)
+
+    def render(self, pose):
+        """pose: ax, ay (dove sta il perno sullo schermo), pivot, S, rot, fx, squash, o, flap, retr, blink, w.
+        Restituisce (immagine RGBA, (x, y) dell'angolo in alto a sinistra sullo schermo)."""
+        s = self.s
+        K = pose.get("K", self.K)                # in movimento si compone a risoluzione più bassa: più fluido
+        sc = pose["S"] * s
+        px, py = pose.get("pivot", INFO_PIVOT)
+        sq = pose.get("squash", 1.0)
+        fx = pose.get("fx", 1.0)
+        # dal disegno allo schermo (in pixel finali, senza lo spostamento): schiaccia, ruota attorno al perno, gira, scala
+        squash = (1, 0, 0, 0, sq, INFO_FEET[1] * (1 - sq))
+        base = aff_mul(aff_rot(pose.get("rot", 0.0), px, py), squash)
+        g = aff_mul((fx * sc, 0, 0, 0, sc, 0), aff_mul((1, 0, -px, 0, 1, -py), base))
+        corners = [aff_apply(g, x, y) for x, y in ((-14, -14), (276, -14), (276, 206), (-14, 206))]
+        ox = int(math.floor(min(c[0] for c in corners) + pose["ax"])) - self.PAD
+        oy = int(math.floor(min(c[1] for c in corners) + pose["ay"])) - self.PAD
+        ex = int(math.ceil(max(c[0] for c in corners) + pose["ax"])) + self.PAD
+        ey = int(math.ceil(max(c[1] for c in corners) + pose["ay"])) + self.PAD
+        w, h = ex - ox, ey - oy
+        wk, hk = int(math.ceil(w * K)), int(math.ceil(h * K))
+        kx, ky = wk / float(w), hk / float(h)
+        # dal disegno ai pixel del foglio di lavoro (grandezza K)
+        local = aff_mul((kx, 0, -ox * kx, 0, ky, -oy * ky), aff_mul((1, 0, pose["ax"], 0, 1, pose["ay"]), g))
+        o, retr = pose.get("o", 0.0), pose.get("retr", 0.0)
+        flap = pose.get("flap", 0.0)
+        mats = {"corpo": (1, 0, 0, 0, 1, 0)}
+        mats["ala"] = info_wing_matrix(o, flap * o)
+        mats["ala_lontana"] = aff_mul((1, 0, -14, 0, 1, -7), info_wing_matrix(o, (flap * 0.8 + 10) * o))
+        mats["zampe"] = aff_mul(aff_rot(-62 * retr, 102.0, 166.0), (1, 0, 0, 0, 1 - 0.55 * retr, 166 * 0.55 * retr))
+        wt = pose.get("w", 0.0)
+        variants = [("tavola", 1.0)] if wt < 0.02 else [("volo", 1.0)] if wt > 0.98 else [("tavola", 1.0), ("volo", wt)]
+        sheet = None
+        for var, weight in variants:
+            layer = Image.new("RGBA", (wk, hk), (0, 0, 0, 0))
+            for part in INFO_PARTS:
+                if part == "ala_lontana" and o <= 0.001:
+                    continue
+                piece, lv = self.piece(var, part, self.level(sc * max(kx, ky)))
+                m = aff_mul(local, mats[part])
+                ux0, uy0, ux1, uy1 = self.ext[(var, part)]
+                pts = [aff_apply(m, x, y) for x, y in ((ux0, uy0), (ux1, uy0), (ux1, uy1), (ux0, uy1))]
+                bx0, by0 = max(0, int(math.floor(min(p_[0] for p_ in pts))) - 1), max(0, int(math.floor(min(p_[1] for p_ in pts))) - 1)
+                bx1, by1 = min(wk, int(math.ceil(max(p_[0] for p_ in pts))) + 1), min(hk, int(math.ceil(max(p_[1] for p_ in pts))) + 1)
+                if bx1 <= bx0 or by1 <= by0:
+                    continue
+                src_m = aff_mul((lv, 0, 10 * lv, 0, lv, 10 * lv), aff_inv(m))
+                data = aff_mul(src_m, (1, 0, bx0, 0, 1, by0))          # pixel della zona -> pixel del foglio -> pezzo
+                tr = piece.transform((bx1 - bx0, by1 - by0), Image.AFFINE, data, Image.BILINEAR).convert("RGBA")
+                if part == "ala_lontana" and o < 0.625:      # l'ala lontana compare con l'apertura
+                    tr.putalpha(tr.getchannel("A").point(lambda v, q=min(1.0, 1.6 * o): int(v * q)))
+                layer.alpha_composite(tr, (bx0, by0))
+                if part == "corpo" and pose.get("blink", 0) > 0:   # battito di ciglia: palpebra color calotta, arco scuro sotto
+                    lid = Image.new("RGBA", (wk, hk), (0, 0, 0, 0))
+                    ld = ImageDraw.Draw(lid)
+                    ring = [aff_apply(local, 35 + 8 * math.cos(t / 20 * math.pi), 21 + 8 * math.sin(t / 20 * math.pi))
+                            for t in range(40)]
+                    ld.polygon(ring, fill=(0xd9, 0xc2, 0xe2, 255))
+                    arc = [aff_apply(local, 35 + 8 * math.cos(math.radians(t)), 21 + 8 * math.sin(math.radians(t)))
+                           for t in range(15, 166, 5)]
+                    ld.line(arc, fill=INFO_INK + (255,), width=max(1, int(round(1.6 * sc * K))), joint="curve")
+                    body_a = Image.new("L", (wk, hk), 0)
+                    body_a.paste(tr.getchannel("A"), (bx0, by0))
+                    lid.putalpha(ImageChops.multiply(lid.getchannel("A"), body_a))
+                    layer.alpha_composite(lid)
+            if weight < 1.0:
+                layer.putalpha(layer.getchannel("A").point(lambda v, q=weight: int(v * q)))
+            if sheet is None:
+                sheet = layer
+            else:
+                sheet.alpha_composite(layer)
+        out = sheet.convert("RGBa").resize((w, h), Image.LANCZOS).convert("RGBA")
+        self.last_alpha, self.last_origin = out.getchannel("A"), (ox, oy)
+        return out, (ox, oy)
+
+    def hit(self, x, y, margin=4):
+        """True se il punto (x, y) cade sul passero disegnato per ultimo (con un po' di margine)."""
+        if self.last_alpha is None:
+            return False
+        m = self.last_alpha.filter(ImageFilter.MaxFilter(2 * margin + 1))
+        lx, ly = int(x - self.last_origin[0]), int(y - self.last_origin[1])
+        return 0 <= lx < m.width and 0 <= ly < m.height and m.getpixel((lx, ly)) > 40
+
+
 def build_info_art(s=1.0):
-    """Prepara le immagini della finestra Informazioni alla scala s: sfondo con scritte e pulsanti, disegno dell'uccellino
-    (con il livello dei rimandi, che resta sopra anche quando il disegno sbiadisce), aree dei clic e posatoi."""
+    """Prepara le immagini della finestra Informazioni alla scala s: sfondo con scritte e pulsanti (con la versione
+    del programma), linee di richiamo, aree dei clic e posatoi."""
     f = s / 2.0                                   # dalle coordinate a grandezza doppia a quelle finali
     W, H = int(round(INFO_W * s)), int(round(INFO_H * s))
     bg2 = Image.open(resource_path("info/sfondo.png")).convert("RGB")
+    bg2.paste(Image.open(resource_path("info/carta_versione.png")).convert("RGB"), INFO_VERSION_BOX[:2])
     base = bg2.resize((W, H), Image.LANCZOS)
-    d = ImageDraw.Draw(base)
-    ink = INFO_INK
-    perches, links, buttons = [], [], {}
-
-    def text(x, top, t, name, size, fill=ink, underline=False, perch=True):
-        """Scrive t con il bordo superiore delle lettere a 'top' (coordinate doppie); restituisce il rettangolo."""
-        l, t0, r, b = info_font(name, size * f * 4).getbbox(t, anchor="ls")
-        base_y = top * f - t0 / 4.0                # linea di base: il bordo superiore delle lettere sta a 'top'
-        bl, _, br, bb = info_put_text(base, (x * f, base_y), t, name, size * f, fill)
-        box = (bl, top * f, br, bb)
-        if underline:
-            uy = base_y + 0.12 * size * f
-            d.line((bl, uy, br, uy), fill=fill, width=max(1, int(round(2 * f))))
-            box = (box[0], box[1], box[2], uy + 2 * f)
-        if perch:
-            perches.append((bl, br, top * f + 1.0))
-        return box
-
-    text(80, 87, APP_NAME, "Jost-Regular", 68)
-    text(80, 180, "versione %s" % APP_VERSION, "Jost-Regular", 34)
-    d.line((80 * f, 251 * f, 220 * f, 251 * f), fill=(214, 200, 206), width=max(1, int(round(2 * f))))
-    text(80, 298, "Ridimensionamento di immagini in serie,", "Jost-Regular", 34)
-    text(80, 346, "per dimensioni in pixel o per peso.", "Jost-Regular", 34, perch=False)
-    text(80, 417, "Freeware: software libero (GNU AGPL v3)", "Jost-Medium", 34)
-    text(80, 500, INFO_AUTHOR, "Jost-Medium", 34)
-    for top, label, url in ((553, "Pagina del progetto su GitHub", GITHUB_URL),
-                            (601, "Segnala un problema o un suggerimento", GITHUB_URL + "/issues/new")):
-        links.append((text(80, top, label, "Jost-Regular", 30, underline=True), url))
-    text(80, 693, "Componenti di terze parti: Pillow, pillow-heif, tkinterdnd2.", "Jost-Regular", 26)
-
-    # pulsanti a pillola, disegnati in grande e ridotti per avere bordi lisci
-    k = 4
-    for key, (x0, y0, x1, y1), label, filled in (("update", (764, 888, 1164, 964), "Controlla aggiornamenti", False),
-                                                  ("ok", (1188, 888, 1336, 964), "OK", True)):
-        bw, bh = int(round((x1 - x0) * f)), int(round((y1 - y0) * f))
-        layer = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
-        ld = ImageDraw.Draw(layer)
-        line = max(2, int(round(3 * f * k)))
-        ld.rounded_rectangle((0, 0, bw * k - 1, bh * k - 1), radius=bh * k // 2,
-                             fill=ink + (255,) if filled else INFO_PAPER + (255,), outline=ink + (255,), width=line)
-        layer = layer.resize((bw, bh), Image.LANCZOS)
-        px, py = int(round(x0 * f)), int(round(y0 * f))
-        base.paste(layer, (px, py), layer)
-        info_put_text(base, (px + bw / 2.0, py + bh / 2.0), label, "Jost-Medium", 30 * f,
-                      INFO_PAPER if filled else ink, anchor="mm")
-        buttons[key] = (px, py, px + bw, py + bh)
-
-    # uccellino inciso: disegno a parte, per poterlo far sbiadire; i rimandi (linee e puntini) restano sopra
-    bird = Image.open(resource_path("info/uccellino_inciso.png")).convert("RGBA")
-    bk = INFO_BIRD_K * f
-    bird = bird.resize((max(1, int(round(bird.width * bk))), max(1, int(round(bird.height * bk)))), Image.LANCZOS)
-    bx, by = int(round(INFO_BIRD_POS[0] * f)), int(round(INFO_BIRD_POS[1] * f))
-    pad = int(round(6 * f))
-    region = (bx - pad, by - pad, bx + bird.width + pad, by + bird.height + pad)
-    art = Image.new("RGBA", (region[2] - region[0], region[3] - region[1]), (0, 0, 0, 0))
-    art.paste(bird, (pad, pad), bird)
-    red = base.crop(region).getchannel(0).point(lambda v: max(0, min(255, int((190 - v) * 255 / 90))))
-    leaders = Image.new("RGBA", art.size, ink + (255,))
-    leaders.putalpha(red)
-    mask = art.getchannel("A").filter(ImageFilter.MaxFilter(5 if s < 1.5 else 7))
-    return {"size": (W, H), "base": base, "region": region, "art": art, "leaders": leaders, "mask": mask,
-            "perches": perches, "links": links, "buttons": buttons,
-            "feet": (INFO_BIRD_POS[0] * f + INFO_BIRD_FEET[0] * bk,
-                     INFO_BIRD_POS[1] * f + INFO_BIRD_FEET[1] * bk)}
+    ver = "versione %s" % APP_VERSION
+    l, t0, r, b = info_font("Jost-Regular", 34 * f * 4).getbbox(ver, anchor="ls")
+    vbox = info_put_text(base, (80 * f, 180 * f - t0 / 4.0), ver, "Jost-Regular", 34 * f, INFO_INK)
+    perches = []
+    for x0, x1, top in INFO_PERCHES_2X:
+        if top == 180:
+            x0, x1 = vbox[0] / f, vbox[2] / f
+        perches.append((x0 * f, x1 * f, top * f + 1.0))
+    links = [(tuple(v * f for v in box), url) for box, url in INFO_LINKS_2X]
+    buttons = {k: tuple(int(round(v * f)) for v in box) for k, box in INFO_BUTTONS_2X.items()}
+    rich = Image.open(resource_path("info/richiami.png")).convert("RGBA")
+    bbox = rich.getbbox()
+    pad = 4
+    box2 = (bbox[0] - pad, bbox[1] - pad, bbox[2] + pad, bbox[3] + pad)
+    lead = rich.crop(box2).resize((max(1, int(round((box2[2] - box2[0]) * f))), max(1, int(round((box2[3] - box2[1]) * f)))), Image.LANCZOS)
+    lead_pos = (int(round(box2[0] * f)), int(round(box2[1] * f)))
+    return {"size": (W, H), "base": base, "perches": perches, "links": links, "buttons": buttons,
+            "leaders": lead, "leaders_pos": lead_pos, "scale": s}
 
 
-def info_frame(art, alpha):
-    """La parte della tavola con il disegno dell'uccellino: alpha=1 pieno, poco sopra 0 quasi sparito."""
-    x0, y0, x1, y1 = art["region"]
-    out = art["base"].crop(art["region"]).convert("RGBA")
-    layer = art["art"]
-    if alpha < 1.0:
-        layer = layer.copy()
-        layer.putalpha(layer.getchannel("A").point(lambda v: int(v * alpha)))
-    out.alpha_composite(layer)
-    out.alpha_composite(art["leaders"])
+def info_blit(dst, img, x, y):
+    """Sovrappone img (RGBA) a dst (RGBA) con l'angolo in (x, y), tagliando quello che esce."""
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(dst.width, x + img.width), min(dst.height, y + img.height)
+    if x1 > x0 and y1 > y0:
+        dst.alpha_composite(img.crop((x0 - x, y0 - y, x1 - x, y1 - y)), (x0, y0))
+
+
+def info_patch(art, rect, sprite, lead_alpha):
+    """La parte (rect) della finestra con il passero (sprite = (immagine, (x, y))) e le linee di richiamo."""
+    out = art["base"].crop(rect).convert("RGBA")
+    if sprite is not None:
+        info_blit(out, sprite[0], sprite[1][0] - rect[0], sprite[1][1] - rect[1])
+    if lead_alpha > 0.003:
+        lead = art["leaders"]
+        if lead_alpha < 0.999:
+            lead = lead.copy()
+            lead.putalpha(lead.getchannel("A").point(lambda v, q=lead_alpha: int(v * q)))
+        info_blit(out, lead, art["leaders_pos"][0] - rect[0], art["leaders_pos"][1] - rect[1])
     return out.convert("RGB")
 
 
@@ -348,7 +497,12 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.23 beta - 23 dicembre 2026
+CHANGELOG = """## 0.23.1 beta - 23 dicembre 2026
+- Finestra Informazioni rifatta: il passero è quello della tavola, disegnato a pezzi (corpo, ali, zampe) con gli stessi colori e le stesse linee. Con 5 clic su di lui, entro 3 secondi, si stacca dalla tavola, rimpicciolisce e apre le ali; a ogni clic ha un piccolo sussulto.
+- Da animato raggiunge il punto in cui clicchi, si libra e si posa sulle scritte, con il movimento di prima ma con il battito d'ali più lento. Al primo clic su di lui si ferma in volo, così è facile dargliene 5. Con altri 5 clic torna nella tavola da qualunque punto, e le linee di richiamo ricompaiono.
+- La finestra è fluida e nitida al 100%, 125% e 150%, e resta pastello anche con il tema scuro.
+
+## 0.23 beta - 23 dicembre 2026
 - Nuova finestra Informazioni: una tavola pastello con l'uccellino inciso, i caratteri Jost ed EB Garamond e la nuova riga "Freeware: software libero (GNU AGPL v3)". Resta pastello anche con il tema scuro e si adatta agli schermi al 125% e al 150%.
 - L'uccellino all'apertura è fermo nel disegno: con 5 clic su di lui (entro 3 secondi) si risveglia, vola e ti raggiunge dove clicchi. Mentre lo colpisci si ferma in volo; con altri 5 clic torna nel disegno. La frase che spiegava i clic è stata tolta.
 
@@ -2879,36 +3033,101 @@ class App:
         win.configure(bg=info_rgb_hex(INFO_PAPER))
         sc = info_scale(win)
         art = build_info_art(sc)
+        ib = InfoBird(sc)
         W, H = art["size"]
         cv = tk.Canvas(win, width=W, height=H, bg=info_rgb_hex(INFO_PAPER), highlightthickness=0, bd=0)
         cv.pack()
-        win._photos = {}                      # le immagini restano vive finché la finestra è aperta
-        win._photos["base"] = ImageTk.PhotoImage(art["base"], master=win)
-        cv.create_image(0, 0, image=win._photos["base"], anchor="nw")
-        rx, ry = art["region"][0], art["region"][1]
-        frames = {}
-
-        def frame(level):
-            if level not in frames:
-                frames[level] = ImageTk.PhotoImage(info_frame(art, level / 20.0), master=win)
-            return frames[level]
-        pic = cv.create_image(rx, ry, image=frame(20), anchor="nw")
-        hx, hy = art["feet"]
-        bird = Bird(cv, art["perches"], (W, H), scale=sc)
-        bird.set_visible(False)
-        st = {"mode": "asleep", "alpha": 1.0, "to": 1.0, "level": 20, "clicks": [], "last": time.perf_counter()}
-        self.about_state = st                 # per l'autoprova
+        keep = {}                              # le immagini restano vive finché la finestra è aperta
+        keep["base"] = ImageTk.PhotoImage(art["base"], master=win)
+        cv.create_image(0, 0, image=keep["base"], anchor="nw")
+        patch = cv.create_image(0, 0, anchor="nw")
+        rest_feet = (INFO_REST_CENTER[0] + (INFO_FEET[0] - 110) * INFO_S_REST,
+                     INFO_REST_CENTER[1] + (INFO_FEET[1] - 110) * INFO_S_REST)
+        # i posatoi: le zampe stanno sul bordo superiore delle lettere
+        drop = 9 * INFO_S_FLY * sc
+        bird = Bird(None, [(x0, x1, y - drop) for x0, x1, y in art["perches"]], (W, H), scale=sc)
+        st = {"mode": "asleep", "u": 0.0, "last": time.perf_counter(), "clicks": [], "jolt": -9.0, "lead": 1.0,
+              "rect": None, "phase": 0.0, "dirty": True, "pose": None, "from": None}
+        self.about_state = st                  # per l'autoprova
         self.about_bird = bird
+        self.about_art = ib
 
-        def inside(box, x, y):
-            return box[0] <= x <= box[2] and box[1] <= y <= box[3]
+        def rest_pose():
+            return dict(ax=INFO_REST_CENTER[0] * sc, ay=INFO_REST_CENTER[1] * sc, pivot=INFO_PIVOT, S=INFO_S_REST,
+                        rot=0.0, fx=1.0, squash=1.0, o=0.0, flap=0.0, retr=0.0, blink=0, w=0.0)
 
-        def over_asleep(x, y):
-            mx, my = x - rx, y - ry
-            m = art["mask"]
-            return 0 <= mx < m.width and 0 <= my < m.height and m.getpixel((int(mx), int(my))) > 40
+        def line_weight(S):
+            return max(0.0, min(1.0, (INFO_S_REST - S) / (INFO_S_REST - INFO_S_FLY)))
 
-        def release(now):
+        def bird_pose():
+            """Il passero mosso da Bird: i piedi sono nel punto (x, y), il disegno è più piccolo."""
+            o = max(0.0, min(1.0, 1.0 - bird.fold))
+            return dict(ax=bird.x, ay=bird.y + bird.bob, pivot=INFO_FEET, S=INFO_S_FLY, rot=0.75 * math.degrees(bird.pitch),
+                        fx=-bird.face, squash=bird.squash, o=o, flap=9 + 36 * math.sin(bird.phase),
+                        retr=max(0.0, min(1.0, 1.0 - bird.legs)), blink=bird.blink, w=1.0)
+
+        def center_of(pose):
+            """Il centro del disegno (perno 110, 110) di una posa di Bird, in pixel dello schermo."""
+            fxv = pose["fx"]
+            return (pose["ax"] + (110 - INFO_FEET[0]) * fxv * INFO_S_FLY * sc, pose["ay"] + (110 - INFO_FEET[1]) * INFO_S_FLY * sc)
+
+        def morph_pose(u, kind):
+            """Risveglio (kind='wake') o ritorno (kind='back') alla tavola: il passero si muove 'a copione'."""
+            rc = (INFO_REST_CENTER[0] * sc, INFO_REST_CENTER[1] * sc)
+            if kind == "wake":
+                g = info_smooth((u - 0.45) / 1.35)
+                tx, ty = INFO_WAKE_TO[0] * sc, INFO_WAKE_TO[1] * sc
+                cx, cy = rc[0] + (tx - rc[0]) * g, rc[1] + (ty - rc[1]) * g - 44 * math.sin(math.pi * g) * sc
+                S = INFO_S_REST + (INFO_S_FLY - INFO_S_REST) * g
+                rot = 14.0 * math.sin(math.pi * g)
+                o = retr = info_smooth((u - 0.55) / 1.0)
+                f = 1.2 + 3.6 * info_smooth((u - 0.4) / 1.2)
+                st["phase"] += 2 * math.pi * f * st["dt"]
+                lead = 1.0 - info_smooth((u - 0.4) / 0.6)
+                fx = 1.0
+                damp = 1.0
+            else:
+                f0 = st["from"]
+                g = info_smooth(u / 1.7)
+                cx = f0["c"][0] + (rc[0] - f0["c"][0]) * g
+                cy = f0["c"][1] + (rc[1] - f0["c"][1]) * g - 40 * math.sin(math.pi * g) * sc
+                S = INFO_S_FLY + (INFO_S_REST - INFO_S_FLY) * g
+                rot = f0["rot"] * (1.0 - info_smooth(u / 1.5))
+                fx = f0["fx"] + (1.0 - f0["fx"]) * info_smooth(u / 0.5)
+                o = f0["o"] * (1.0 - info_smooth((u - 0.35) / 1.25))
+                retr = f0["retr"] * (1.0 - info_smooth((u - 0.8) / 0.9))
+                damp = 1.0 - info_smooth((u - 0.9) / 0.6)
+                st["phase"] += 2 * math.pi * f0["hz"] * damp * st["dt"]
+                lead = info_smooth((u - 1.25) / 0.45)
+            return dict(ax=cx, ay=cy, pivot=INFO_PIVOT, S=S, rot=rot, fx=fx, squash=1.0, o=o, retr=retr, blink=0,
+                        flap=(9 + 36 * math.sin(st["phase"])) * damp, w=line_weight(S)), lead
+
+        def jolt(pose, now):
+            """Il sussulto a ogni clic: un piccolo salto e un attimo di schiacciamento."""
+            q = (now - st["jolt"]) / 0.28
+            if 0 <= q < 1:
+                pose = dict(pose)
+                pose["ay"] -= 4.0 * sc * math.sin(math.pi * q) * (INFO_S_REST if pose["S"] > 0.5 else 1.0)
+                pose["squash"] = pose.get("squash", 1.0) * (1.0 - 0.05 * math.sin(2 * math.pi * q))
+            return pose
+
+        def show(pose, lead):
+            """Ridisegna la zona che cambia: dove era il passero prima e dove è ora (più le linee di richiamo)."""
+            sprite = ib.render(pose if st["mode"] == "asleep" else dict(pose, K=1.25))
+            r = (sprite[1][0], sprite[1][1], sprite[1][0] + sprite[0].width, sprite[1][1] + sprite[0].height)
+            if lead > 0.003 or st["lead"] > 0.003:
+                lx, ly = art["leaders_pos"]
+                r = (min(r[0], lx), min(r[1], ly), max(r[2], lx + art["leaders"].width), max(r[3], ly + art["leaders"].height))
+            if st["rect"] is not None:
+                r = (min(r[0], st["rect"][0]), min(r[1], st["rect"][1]), max(r[2], st["rect"][2]), max(r[3], st["rect"][3]))
+            r = (max(0, r[0]), max(0, r[1]), min(W, r[2]), min(H, r[3]))
+            keep["patch"] = ImageTk.PhotoImage(info_patch(art, r, sprite, lead), master=win)
+            cv.itemconfigure(patch, image=keep["patch"])
+            cv.coords(patch, r[0], r[1])
+            st["rect"] = (sprite[1][0], sprite[1][1], sprite[1][0] + sprite[0].width, sprite[1][1] + sprite[0].height)
+            st["lead"] = lead
+
+        def release():
             st["clicks"] = []
             bird.hold = False
 
@@ -2916,67 +3135,86 @@ class App:
             if not win.winfo_exists():
                 return
             now = time.perf_counter()
-            dt = now - st["last"]
+            dt = min(now - st["last"], 0.05)
             st["last"] = now
+            st["dt"] = dt
             if st["clicks"] and now - st["clicks"][0] > INFO_CLICK_SECS:
-                release(now)                  # i 5 clic non sono arrivati in tempo: si riparte da zero
-            if st["mode"] in ("awake", "returning"):
+                release()                         # i 5 clic non sono arrivati in tempo: si riparte da zero
+            mode = st["mode"]
+            if mode == "asleep":
+                if now - st["jolt"] < 0.32 or st["dirty"]:
+                    show(jolt(rest_pose(), now), 1.0)
+                    st["dirty"] = False
+            elif mode in ("waking", "returning"):
+                st["u"] += dt
+                total = INFO_WAKE_SECS if mode == "waking" else INFO_BACK_SECS
+                u = min(st["u"], total)
+                pose, lead = morph_pose(u, "wake" if mode == "waking" else "back")
+                show(pose, lead)
+                if st["u"] >= total:
+                    if mode == "waking":
+                        # il centro arriva a (470, 205): da qui in poi muove Bird, che usa la posizione dei piedi
+                        fxv = 1.0
+                        feet = (pose["ax"] - (110 - INFO_FEET[0]) * fxv * INFO_S_FLY * sc, pose["ay"] - (110 - INFO_FEET[1]) * INFO_S_FLY * sc)
+                        bird.launch(feet[0], feet[1], st["phase"])
+                        st["mode"] = "awake"
+                    else:
+                        st["mode"], st["dirty"] = "asleep", True
+                        st["rect"] = None
+                        show(rest_pose(), 1.0)
+                        st["dirty"] = False
+            else:
                 bird.update(dt)
-                bird.draw()
-                if st["mode"] == "returning" and bird.home_done:
-                    bird.set_visible(False)
-                    st["mode"], st["to"] = "asleep", 1.0
-            if st["alpha"] != st["to"]:
-                step = (1.0 - INFO_FADE) / 0.6 * dt
-                st["alpha"] = min(st["to"], st["alpha"] + step) if st["to"] > st["alpha"] else max(st["to"], st["alpha"] - step)
-                level = int(round(st["alpha"] * 20))
-                if level != st["level"]:
-                    st["level"] = level
-                    cv.itemconfigure(pic, image=frame(level))
-            win.after(15, tick)
+                show(jolt(bird_pose(), now), 0.0)
+            win.after(max(1, 16 - int((time.perf_counter() - now) * 1000)), tick)
 
         def on_click(e):
             x, y = e.x, e.y
             mode = st["mode"]
-            on_bird = mode == "awake" and bird.visible and bird.hit(x, y)   # l'uccellino vivo sta sopra a tutto
-            if on_bird:
-                pass
-            elif inside(art["buttons"]["update"], x, y):
-                self.check_updates(True)
+            if mode in ("waking", "returning"):
+                if inside(art["buttons"]["update"], x, y):
+                    self.check_updates(True)
+                elif inside(art["buttons"]["ok"], x, y):
+                    win.destroy()
                 return
-            if not on_bird and inside(art["buttons"]["ok"], x, y):
-                win.destroy()
-                return
+            on_bird = ib.hit(x, y)
             if not on_bird:
+                if inside(art["buttons"]["update"], x, y):
+                    self.check_updates(True)
+                    return
+                if inside(art["buttons"]["ok"], x, y):
+                    win.destroy()
+                    return
                 for box, url in art["links"]:
                     if inside(box, x, y):
-                        webbrowser.open(url)  # un collegamento non muove l'uccellino e non conta
+                        webbrowser.open(url)      # un collegamento non muove il passero e non conta
                         return
-            now = time.perf_counter()
-            if mode == "returning":
-                return
-            if not on_bird:
-                on_bird = over_asleep(x, y) if mode == "asleep" else False
-            if not on_bird:
-                if mode == "awake":           # un clic altrove: l'uccellino lo raggiunge
-                    release(now)
+                if mode == "awake":               # un clic altrove: il passero lo raggiunge
+                    release()
                     bird.call_to(x, y)
                 return
+            now = time.perf_counter()
             if not st["clicks"] or now - st["clicks"][0] > INFO_CLICK_SECS:
                 st["clicks"] = [now]
             else:
                 st["clicks"].append(now)
+            st["jolt"] = now
             if mode == "awake":
-                bird.hold = True              # si ferma in volo mentre si contano i clic
+                bird.hold = True                  # si ferma in volo mentre si contano i clic
             if len(st["clicks"]) >= INFO_CLICKS:
-                release(now)
+                release()
                 if mode == "asleep":
-                    bird.wake(hx, hy)
-                    bird.set_visible(True)
-                    st["mode"], st["to"] = "awake", INFO_FADE
+                    st["mode"], st["u"], st["phase"] = "waking", 0.0, 0.0
                 else:
-                    bird.go_home(hx, hy)
-                    st["mode"] = "returning"
+                    pose = bird_pose()
+                    c = center_of(pose)
+                    st["from"] = {"c": c, "rot": pose["rot"], "fx": pose["fx"], "o": pose["o"], "retr": pose["retr"],
+                                  "hz": max(2.5, 4.8)}
+                    st["phase"] = bird.phase
+                    st["mode"], st["u"] = "returning", 0.0
+
+        def inside(box, x, y):
+            return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
         def on_move(e):
             hand = any(inside(b, e.x, e.y) for b in art["buttons"].values()) or any(inside(b, e.x, e.y) for b, _ in art["links"])
@@ -2991,6 +3229,8 @@ class App:
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
         win.grab_set()
         win.focus_set()
+        st["dt"] = 0.0
+        show(rest_pose(), 1.0)
         tick()
 
     # --- elenco unico
@@ -3907,29 +4147,18 @@ class App:
 
 
 class Bird:
-    """Uccellino animato per la finestra Informazioni: svolazza, si posa sulle scritte e, se si clicca in un
-    punto, vola fin lì, resta in aria per 5 secondi e poi si posa su un'altra scritta.
+    """Il movimento del passero della finestra Informazioni: svolazza, si posa sulle scritte e, se si clicca in un
+    punto, vola fin lì, resta in aria per 5 secondi e poi si posa su un'altra scritta. Qui c'è solo la fisica (posizione
+    dei piedi, inclinazione, battito d'ali, zampe); il disegno lo compone InfoBird.
     Il movimento è calcolato a ogni fotogramma: la velocità cambia con gradualità (niente scatti), il volo
     ondeggia come quello dei passeri (battiti di ali alternati a planate), il corpo si inclina in salita e
     in discesa, in atterraggio frena battendo le ali e allungando le zampe."""
 
-    SIZE = 1.3                 # ingrandimento del disegno
     AIR_TIME = 5.0             # secondi in volo dopo un clic
-    COL = {"body": "#8a6a4c", "belly": "#f1d7a6", "head": "#7a5b40", "wing": "#5c4331", "wing_far": "#463324",
-           "tail": "#4d3a2b", "beak": "#e3a12f", "leg": "#c98a4b", "eye": "#161616", "cheek": "#f2b179"}
-    # forma di ciascun pezzo, con l'uccellino rivolto a destra e i piedi nel punto (0, 0)
-    BODY = [(-10, -9), (-6, -17), (2, -19.5), (9, -15.5), (12.5, -9), (9.5, -3.5), (1, -1.2), (-7, -3)]
-    BELLY = [(-4, -4), (3, -2.4), (9.5, -4.5), (11.5, -9.5), (7, -8.5), (0, -7.5)]
-    TAIL = [(-8, -10.5), (-22, -13.5), (-25, -9.5), (-23, -6.5), (-8, -4.5)]
-    FOLDED = [(-1, -14.5), (-8, -14.5), (-15.5, -10.5), (-10, -7.8), (-2, -9.5)]
-    SHOULDER = (-1, -14.5)
+    SLOWER = 7.0               # colpi d'ala al secondo in meno rispetto al vecchio uccellino bruno
 
     def __init__(self, canvas, perches, size, rng=None, scale=1.0):
-        self.cv = canvas
-        self.SIZE = Bird.SIZE * scale          # il disegno cresce con la scala dello schermo
         self.hold = False                      # True: resta fermo in volo (mentre si contano i clic)
-        self.visible = True
-        self.home_done = False                 # arrivato al suo posto dopo go_home()
         self.perches = list(perches)           # (x sinistra, x destra, y del bordo superiore) di ogni scritta
         self.w, self.h = size
         self.rng = rng or random.Random()
@@ -3958,103 +4187,6 @@ class Bird:
         self.state = "fly"
         self.t = 0.0
         self._plan_perch()
-        self.items = self._make_items()
-
-    # ------------------------------------------------------------------ disegno
-    def _make_items(self):
-        cv, c = self.cv, self.COL
-        mk = cv.create_polygon
-        it = {}
-        it["wing_far"] = mk(0, 0, 0, 0, 0, 0, fill=c["wing_far"], outline="")
-        it["tail"] = mk(0, 0, 0, 0, 0, 0, fill=c["tail"], outline="")
-        it["leg1"] = cv.create_line(0, 0, 0, 0, fill=c["leg"], width=2, capstyle="round")
-        it["leg2"] = cv.create_line(0, 0, 0, 0, fill=c["leg"], width=2, capstyle="round")
-        it["body"] = mk(*([0, 0] * len(self.BODY)), fill=c["body"], outline="", smooth=True)
-        it["belly"] = mk(*([0, 0] * len(self.BELLY)), fill=c["belly"], outline="", smooth=True)
-        it["head"] = mk(*([0, 0] * 9), fill=c["head"], outline="", smooth=True)
-        it["cheek"] = mk(*([0, 0] * 5), fill=c["cheek"], outline="", smooth=True)
-        it["beak"] = mk(0, 0, 0, 0, 0, 0, fill=c["beak"], outline="")
-        it["eye"] = mk(*([0, 0] * 6), fill=c["eye"], outline="", smooth=True)
-        it["wing"] = mk(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, fill=c["wing"], outline="")
-        return it
-
-    def _tf(self, pts, bx, by):
-        """Dal disegno dell'uccellino alle coordinate dello schermo (schiaccia, inclina, gira, sposta)."""
-        s = self.SIZE
-        a = -self.pitch
-        ca, sa = math.cos(a), math.sin(a)
-        cx, cy = 0.0, -11.0
-        out = []
-        for px, py in pts:
-            py = py * self.squash if self.squash != 1.0 else py
-            dx, dy = px - cx, py - cy
-            rx, ry = cx + dx * ca - dy * sa, cy + dx * sa + dy * ca
-            out.append(bx + rx * self.face * s)
-            out.append(by + ry * s)
-        return out
-
-    @staticmethod
-    def _dir(a):
-        return -math.cos(a), -math.sin(a)
-
-    def _wing(self, phase, shoulder, length, fold):
-        """Ala: all'insù e all'ingiù secondo la fase del battito; la punta è un po' in ritardo sulla base."""
-        up, down = math.radians(78), math.radians(-48)
-        k = (math.sin(phase) + 1) / 2
-        th = down + (up - down) * k
-        k2 = (math.sin(phase - 0.75) + 1) / 2
-        tip = down + (up - down) * k2
-        sx, sy = shoulder
-        pts = []
-        for r, ang in ((0.0, th), (0.52, th + 0.38), (1.0, tip), (0.8, tip - 0.5), (0.46, th - 0.9)):
-            dx, dy = self._dir(ang)
-            pts.append((sx + dx * length * r, sy + dy * length * r - (1.5 if r == 0.52 else 0)))
-        if fold > 0:
-            pts = [(px + (fx - px) * fold, py + (fy - py) * fold) for (px, py), (fx, fy) in zip(pts, self.FOLDED)]
-        return pts
-
-    def draw(self):
-        if not self.visible:
-            return
-        cv, it = self.cv, self.items
-        bx, by = self.x, self.y + self.bob
-        wing = self._wing(self.phase, self.SHOULDER, 19.0, self.fold)
-        far = self._wing(self.phase + 0.45, (self.SHOULDER[0] + 2.5, self.SHOULDER[1] - 1.0), 17.5, self.fold)
-        tail_ang = math.radians(-8 + (0 if self.state == "perched" else 11) + 7 * math.sin(self.tail_flick * 14))
-        ca, sa = math.cos(tail_ang), math.sin(tail_ang)
-        px0, py0 = -8.0, -9.0
-        tail = [(px0 + (x - px0) * ca - (y - py0) * sa, py0 + (x - px0) * sa + (y - py0) * ca) for x, y in self.TAIL]
-        br = 1 + 0.018 * math.sin(self.clock * 2.4)  # il respiro, quando è fermo
-        body = [(x * br, y * br) for x, y in self.BODY] if self.state == "perched" else self.BODY
-        hx, hy = 10.0, -19.0 + self.dip * 4.0
-        head = [(hx + 5.6 * math.cos(a * math.pi / 4), hy + 5.4 * math.sin(a * math.pi / 4)) for a in range(8)]
-        head.append(head[0])
-        cheek = [(hx - 2, hy + 1.4), (hx + 1, hy + 3.6), (hx + 4, hy + 2.6), (hx + 2.5, hy + 0.6), (hx - 1, hy + 0.2)]
-        beak = [(hx + 4.8, hy - 1.4), (hx + 11.5, hy + 0.4), (hx + 4.8, hy + 2.0)]
-        ex, ey = hx + 2.3, hy - 1.4
-        eye = [(ex + 1.35 * math.cos(a * math.pi / 3), ey + 1.35 * math.sin(a * math.pi / 3)) for a in range(6)]
-        legs = self.legs
-
-        def seg(x):
-            return [(x, -3.0), (x - 0.6 * (1 - legs) - 0.4, -3.0 + 3.4 * legs)]
-        cv.coords(it["wing_far"], *self._tf(far, bx, by))
-        cv.coords(it["tail"], *self._tf(tail, bx, by))
-        for name, x in (("leg1", -1.5), ("leg2", 3.0)):
-            if legs < 0.12:
-                cv.itemconfigure(it[name], state="hidden")
-            else:
-                cv.itemconfigure(it[name], state="normal")
-                cv.coords(it[name], *self._tf(seg(x), bx, by))
-        cv.coords(it["body"], *self._tf(body, bx, by))
-        cv.coords(it["belly"], *self._tf(self.BELLY, bx, by))
-        cv.coords(it["head"], *self._tf(head, bx, by))
-        cv.coords(it["cheek"], *self._tf(cheek, bx, by))
-        cv.coords(it["beak"], *self._tf(beak, bx, by))
-        cv.coords(it["eye"], *self._tf(eye, bx, by))
-        cv.itemconfigure(it["eye"], state="hidden" if self.blink > 0 else "normal")
-        cv.coords(it["wing"], *self._tf(wing, bx, by))
-        for name in ("wing_far", "tail", "leg1", "leg2", "body", "belly", "head", "cheek", "beak", "eye", "wing"):
-            cv.tag_raise(it[name])
 
     # ------------------------------------------------------------------ scelte
     def _perch_point(self, index):
@@ -4081,39 +4213,16 @@ class Bird:
         self.route = [self._via(*p), p]
         self.after = "perch"
 
-    def set_visible(self, on):
-        self.visible = on
-        for item in self.items.values():
-            self.cv.itemconfigure(item, state="normal" if on else "hidden")
-
-    def hit(self, x, y):
-        """True se il punto (x, y) cade sul corpo dell'uccellino."""
-        m = 8 * self.SIZE / 1.3
-        return (abs(x - self.x) <= 24 * self.SIZE + m and self.y - 28 * self.SIZE - m <= y <= self.y + 5 * self.SIZE + m)
-
-    def wake(self, x, y):
-        """Si risveglia dal disegno: parte dal punto (x, y) con le zampe a terra e va a posarsi su una scritta."""
+    def launch(self, x, y, phase=0.0):
+        """Parte in volo dal punto (x, y) (i piedi), con le ali aperte e le zampe ritratte, verso una scritta."""
         self.x, self.y, self.vx, self.vy = x, y, 0.0, 0.0
         self.face = self.face_to = -1.0
-        self.legs, self.fold, self.squash, self.pitch = 1.0, 1.0, 1.0, 0.0
+        self.legs, self.fold, self.squash, self.pitch, self.bob = 0.0, 0.0, 1.0, 0.0, 0.0
+        self.phase = phase
         self.hold = False
-        self.home_done = False
         self.last_perch = None
-        self.state, self.t = "perched", 0.0
         self._plan_perch()
-        self._take_off()
-
-    def go_home(self, x, y):
-        """Torna al suo posto nel disegno: vola fino a (x, y); l'arrivo si vede da home_done."""
-        self.hold = False
-        self.home_done = False
-        far = math.hypot(x - self.x, y - self.y) > 120
-        self.route = [self._via(x, y), (x, y)] if far else [(x, y)]
-        self.after = "home"
-        if self.state in ("perched", "landing"):
-            self._take_off()
-        else:
-            self.state, self.t = "fly", 0.0
+        self.state, self.t = "fly", 0.0
 
     def call_to(self, x, y):
         """Un clic: l'uccellino vola in quel punto, ci resta in aria 5 secondi, poi si posa altrove."""
@@ -4152,6 +4261,8 @@ class Bird:
             self.face = self.face_to
 
     def _flap(self, dt, hz, amp_fold):
+        if hz > 0:
+            hz = max(2.5, hz - self.SLOWER)
         self.phase += 2 * math.pi * hz * dt
         self.fold += (amp_fold - self.fold) * min(1.0, 14 * dt)
 
@@ -4268,9 +4379,6 @@ class Bird:
             return
         if self.after == "perch" and d < 85:
             self.state, self.t = "landing", 0.0
-        elif self.after == "home" and d < 10:
-            self.home_done = True
-            self.vx = self.vy = 0.0
         elif self.after == "air" and d < 14:
             self.state, self.t = "air", 0.0
             self.timer = self.AIR_TIME
@@ -5233,20 +5341,24 @@ def run_selftest(log_path):
                 if step_no == 400:
                     bird.call_to(500, 380)
                 bird.update(0.04)
-                bird.draw()
                 seen.add(bird.state)
                 bounds = bounds and -80 < bird.x < 760 and -60 < bird.y < 540
             check("uccellino: stati %s" % ", ".join(sorted(seen)), bounds and {"perched", "fly", "landing", "air"} <= seen)
-            # finestra Informazioni: immagini e caratteri alle scale 100%, 125% e 150%; risveglio, fermo in volo, ritorno
+            # finestra Informazioni: immagini, pezzi del passero e caratteri alle scale 100%, 125% e 150%
             for sc in (1.0, 1.25, 1.5):
                 ia = build_info_art(sc)
+                ib = InfoBird(sc)
+                pose = dict(ax=INFO_REST_CENTER[0] * sc, ay=INFO_REST_CENTER[1] * sc, pivot=INFO_PIVOT, S=INFO_S_REST, rot=0.0,
+                            fx=1.0, squash=1.0, o=0.0, flap=0.0, retr=0.0, blink=0, w=0.0)
+                sprite = ib.render(pose)
+                fly = ib.render(dict(pose, S=INFO_S_FLY, o=1.0, flap=30.0, retr=1.0, w=1.0, rot=9.0, blink=1))
                 check("finestra Informazioni a scala %s" % sc, ia["size"] == (round(INFO_W * sc), round(INFO_H * sc))
                       and len(ia["perches"]) == 8 and set(ia["buttons"]) == {"update", "ok"} and len(ia["links"]) == 2
-                      and info_frame(ia, INFO_FADE).size == ia["art"].size)
-            b2 = Bird(c, ia["perches"], ia["size"], random.Random(2), scale=1.5)
-            b2.set_visible(False)
-            b2.wake(*ia["feet"])
-            b2.set_visible(True)
+                      and sprite[0].getbbox() is not None and fly[0].getbbox() is not None
+                      and info_patch(ia, (0, 0, 120, 80), sprite, 1.0).size == (120, 80) and ib.hit(
+                          sprite[1][0] + sprite[0].width // 2, sprite[1][1] + sprite[0].height // 2 - 10))
+            b2 = Bird(c, [(800, 1000, 700)], ia["size"], random.Random(2))
+            b2.launch(100, 100)
             for _ in range(14):
                 b2.update(0.04)
             b2.hold = True
@@ -5255,14 +5367,8 @@ def run_selftest(log_path):
             hx0, hy0, st0 = b2.x, b2.y, b2.state
             for _ in range(60):
                 b2.update(0.04)
-            still = (st0 in ("takeoff", "fly", "air") and b2.state == st0 and math.hypot(b2.x - hx0, b2.y - hy0) < 4
-                     and b2.hit(b2.x, b2.y - 10))
-            b2.go_home(*ia["feet"])
-            for _ in range(400):
-                b2.update(0.04)
-                if b2.home_done:
-                    break
-            check("uccellino: risveglio, fermo in volo e ritorno", still and b2.home_done)
+            check("uccellino: parte in volo e si ferma sul posto",
+                  st0 in ("takeoff", "fly", "air") and b2.state == st0 and math.hypot(b2.x - hx0, b2.y - hy0) < 4)
             r.destroy()
         except Exception as e:
             check("anteprima e uccellino (Tk): %s" % e, False)
