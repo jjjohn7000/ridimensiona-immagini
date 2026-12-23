@@ -5706,8 +5706,9 @@ def run_selftest(log_path):
                         cancelled = False
                     except Cancelled:
                         cancelled = not os.path.exists(os.path.join(pk, "q.zip")) and not os.path.exists(os.path.join(pk, "q.zip.parte"))
-                    check("pacchetto di installazione", len(zn) == 3 and any(n.endswith("Programma/RidimensionaImmagini.exe") for n in zn)
-                          and bat.isascii() and b"\r\n" in bat and cancelled and package_source() is None)
+                    flags = (len(zn) == 3, any(n.endswith("Programma/RidimensionaImmagini.exe") for n in zn), bat.isascii(),
+                             b"\r\n" in bat, cancelled, package_source() is None)
+                    check("pacchetto di installazione %s %s" % (flags, zn), all(flags))
             except Exception:
                 check("pacchetto di installazione:\n" + traceback.format_exc(), False)
             b2 = Bird(c, [(800, 1000, 700)], ia["size"], random.Random(2))
