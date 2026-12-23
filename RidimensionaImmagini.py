@@ -500,7 +500,8 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
 CHANGELOG = """## 0.24 beta - 23 dicembre 2026
-- Nuova voce nel menu Aiuto: "Crea pacchetto di installazione...". Crea uno zip con il programma (exe), le tue impostazioni e profili, le istruzioni e, se vuoi, Installa.bat, per usare il programma su un altro PC anche senza internet e senza Python.
+- Nuova voce nel menu Aiuto: "Crea pacchetto di installazione...". Salva sul Desktop (o dove vuoi) uno zip con il programma, INSTALLA.bat e le istruzioni, per installarlo su un altro PC anche senza internet. Il pacchetto non contiene i tuoi dati: profili e impostazioni restano sul tuo PC.
+- INSTALLA.bat copia il programma in C:\\Portable\\Ridimensiona Immagini e crea l'icona sul Desktop e nel menu Start, senza permessi di amministratore. Se il programma c'è già lo aggiorna; se è installato con il Setup, chiede se sostituirlo e lo disinstalla da solo.
 - Il menu "?" ora si chiama "Aiuto".
 
 ## 0.23.1 beta - 23 dicembre 2026
@@ -716,41 +717,151 @@ def save_config(cfg):
         pass
 
 
-# --- pacchetto di installazione per un altro PC (zip con l'exe, le impostazioni, le istruzioni e, se vuoi, Installa.bat)
-PACKAGE_BAT = """@echo off
+# --- pacchetto di installazione per un altro PC: uno zip con il programma, INSTALLA.bat e le istruzioni
+PKG_FOLDER = "Ridimensiona Immagini"
+PKG_ZIP_INSTRUCTIONS = "ISTRUZIONI - LEGGIMI PRIMA.txt"
+
+# Crea le icone "Ridimensiona Immagini" sul Desktop e nel menu Start (sta dentro la cartella del programma).
+PKG_SHORTCUT_BAT = """@echo off
 setlocal
-title Installa Ridimensiona Immagini
-set "DEST=%LOCALAPPDATA%\\RidimensionaImmagini"
+title Collegamenti a Ridimensiona Immagini
+set "EXE=%~dp0@EXE@"
+if not exist "%EXE%" goto :manca
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$w=New-Object -ComObject WScript.Shell; foreach($d in @([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'))){ $s=$w.CreateShortcut($d+'\\Ridimensiona Immagini.lnk'); $s.TargetPath='%EXE%'; $s.WorkingDirectory='%~dp0'; $s.Save() }" >nul 2>&1
+if errorlevel 1 goto :errore
+if /i "%~1"=="silent" exit /b 0
 echo.
-echo Ridimensiona Immagini - installazione
-echo Il programma verra' copiato in:
-echo   %DEST%
-echo.
-if not exist "%~dp0Programma\\RidimensionaImmagini.exe" (
-  echo Non trovo la cartella "Programma": estrai prima tutto lo zip, poi riavvia questo file.
-  pause
-  exit /b 1
-)
-xcopy "%~dp0Programma" "%DEST%" /E /I /Y /Q >nul
-if errorlevel 1 (
-  echo Copia non riuscita.
-  pause
-  exit /b 1
-)
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=[Environment]::GetFolderPath('Desktop'); $s=(New-Object -ComObject WScript.Shell).CreateShortcut($d+'\\Ridimensiona Immagini.lnk'); $s.TargetPath='%DEST%\\RidimensionaImmagini.exe'; $s.WorkingDirectory='%DEST%'; $s.Save()" >nul 2>&1
-if exist "%~dp0Impostazioni\\impostazioni.json" (
-  if exist "%APPDATA%\\RidimensionaImmagini\\impostazioni.json" (
-    echo Su questo PC ci sono gia' delle impostazioni: non le sovrascrivo.
-  ) else (
-    if not exist "%APPDATA%\\RidimensionaImmagini" mkdir "%APPDATA%\\RidimensionaImmagini"
-    copy /Y "%~dp0Impostazioni\\impostazioni.json" "%APPDATA%\\RidimensionaImmagini\\impostazioni.json" >nul
-    echo Impostazioni e profili importati.
-  )
-)
-echo.
-echo Fatto. Trovi "Ridimensiona Immagini" sul Desktop.
+echo  Fatto: l'icona "Ridimensiona Immagini" e' sul Desktop e nel menu Start.
 echo.
 pause
+exit /b 0
+:manca
+echo.
+echo  [ERRORE] Non trovo @EXE@ in questa cartella.
+echo.
+if /i not "%~1"=="silent" pause
+exit /b 1
+:errore
+echo.
+echo  [ERRORE] Non sono riuscito a creare le icone. Avvia direttamente @EXE@.
+echo.
+if /i not "%~1"=="silent" pause
+exit /b 1
+"""
+
+# Installazione con un doppio clic: copia il programma in C:\Portable, toglie la vecchia copia e crea le icone.
+PKG_INSTALL_BAT = """@echo off
+setlocal EnableExtensions
+title Installa Ridimensiona Immagini
+set "SRC=%~dp0Ridimensiona Immagini"
+set "SETUP=%LOCALAPPDATA%\\Programs\\Ridimensiona Immagini"
+echo.
+echo  Ridimensiona Immagini - installazione
+echo.
+if not exist "%SRC%\\@EXE@" goto :manca
+tasklist /FI "IMAGENAME eq @EXE@" 2>nul | find /I "@EXE@" >nul
+if not errorlevel 1 goto :aperto
+if exist "%SETUP%\\unins000.exe" goto :setup
+goto :cartella
+:setup
+echo  Trovata una versione gia' installata con il Setup:
+echo    %SETUP%
+echo.
+echo  Per non avere due copie va tolta. Le tue impostazioni e i tuoi profili restano.
+echo.
+choice /C SN /M "Vuoi sostituirla con questa versione"
+if errorlevel 2 goto :annullato
+echo.
+echo  Tolgo la vecchia versione...
+start "" /wait "%SETUP%\\unins000.exe" /VERYSILENT /NORESTART
+set /a N=0
+:attesa
+if not exist "%SETUP%\\unins000.exe" goto :cartella
+set /a N+=1
+if %N% GEQ 40 goto :errore_setup
+timeout /t 1 /nobreak >nul
+goto :attesa
+:cartella
+set "DEST=C:\\Portable\\Ridimensiona Immagini"
+call :prova_scrittura "C:\\Portable"
+if errorlevel 1 set "DEST=%LOCALAPPDATA%\\Ridimensiona Immagini"
+set "OLD="
+set "SOST="
+if not exist "%DEST%\\@EXE@" goto :copia
+set "SOST=1"
+if exist "%DEST%\\versione.txt" set /p OLD=<"%DEST%\\versione.txt"
+rmdir /s /q "%DEST%" >nul 2>&1
+if exist "%DEST%\\@EXE@" goto :errore_sostituzione
+:copia
+echo  Copio il programma in:
+echo    %DEST%
+xcopy "%SRC%" "%DEST%" /E /I /Y /Q >nul
+if errorlevel 1 goto :errore_copia
+call "%DEST%\\crea_collegamento.bat" silent
+if errorlevel 1 goto :errore_icone
+echo.
+if defined OLD echo  Aggiornato dalla versione %OLD%.
+if defined SOST if not defined OLD echo  Sostituita la copia che c'era gia'.
+echo  Fatto: il programma e' in %DEST%
+echo  L'icona "Ridimensiona Immagini" e' sul Desktop e nel menu Start.
+echo  Non servono altre installazioni ne' i permessi di amministratore.
+echo.
+pause
+exit /b 0
+:manca
+echo  [ERRORE] Non trovo la cartella "Ridimensiona Immagini" accanto a questo file.
+echo  Estrai prima tutto lo ZIP ^(tasto destro ^> Estrai tutto^) e riavvia INSTALLA.bat
+echo  dalla cartella estratta.
+echo.
+pause
+exit /b 1
+:aperto
+echo  Ridimensiona Immagini e' aperto: chiudilo e fai di nuovo doppio clic su INSTALLA.bat.
+echo.
+pause
+exit /b 1
+:annullato
+echo.
+echo  Non ho cambiato niente.
+echo.
+pause
+exit /b 1
+:errore_setup
+echo.
+echo  [ERRORE] Non sono riuscito a togliere la vecchia versione. Disinstallala da
+echo  Impostazioni ^> App ^> App installate, poi riavvia INSTALLA.bat.
+echo.
+pause
+exit /b 1
+:errore_sostituzione
+echo.
+echo  [ERRORE] Non riesco a sostituire la copia che c'e' in %DEST%.
+echo  Chiudi Ridimensiona Immagini e riprova.
+echo.
+pause
+exit /b 1
+:errore_copia
+echo.
+echo  [ERRORE] La copia non e' riuscita: chiudi Ridimensiona Immagini e riprova.
+echo  Se si ripete, copia a mano la cartella "Ridimensiona Immagini" in Documenti
+echo  e avvia crea_collegamento.bat al suo interno.
+echo.
+pause
+exit /b 1
+:errore_icone
+echo.
+echo  Il programma e' stato copiato in %DEST%
+echo  ma non sono riuscito a creare le icone: avvia direttamente @EXE@.
+echo.
+pause
+exit /b 1
+:prova_scrittura
+if not exist "%~1\\" mkdir "%~1" >nul 2>&1
+if not exist "%~1\\" exit /b 1
+(echo prova) > "%~1\\~prova_scrittura.tmp" 2>nul
+if not exist "%~1\\~prova_scrittura.tmp" exit /b 1
+del "%~1\\~prova_scrittura.tmp" >nul 2>&1
+exit /b 0
 """
 
 
@@ -767,75 +878,111 @@ def package_source():
     return ("file", exe)
 
 
-def package_instructions(version, with_bat, with_settings, folder_name):
+def package_default_name():
+    return "Ridimensiona Immagini %s - installazione.zip" % APP_VERSION
+
+
+def package_bat(template, exe_name):
+    """Testo di un .bat del pacchetto: solo ASCII, righe CRLF."""
+    text = template.replace("@EXE@", exe_name).replace("\r\n", "\n").replace("\n", "\r\n")
+    return text.encode("ascii")
+
+
+def package_instructions(version, exe_name, with_internal, updates_on):
     when = time.strftime("%d/%m/%Y")
-    lines = ["RIDIMENSIONA IMMAGINI %s - pacchetto per un altro PC" % version,
-             "Creato il %s dal programma stesso." % when, "",
-             "Il pacchetto e' completo: per usarlo non serve internet e non serve installare Python.",
-             "Serve Windows a 64 bit.", "", "COME FARE", "",
-             "1. Copia questo file zip sul nuovo PC (chiavetta USB, rete, ...) ed estrailo in una cartella:",
-             "   tasto destro > Estrai tutto. Non avviare i file direttamente dall'interno dello zip.", ""]
-    n = 2
-    if with_bat:
-        lines += ["%d. Doppio clic su Installa.bat. Copia il programma in %%LOCALAPPDATA%%\\RidimensionaImmagini," % n,
-                  "   crea il collegamento \"Ridimensiona Immagini\" sul Desktop" +
-                  (" e importa le impostazioni e i profili." if with_settings else "."),
-                  "   Se preferisci non installare niente, salta questo passo e usa il passo successivo.", ""]
-        n += 1
-    lines += ["%d. Senza installare: apri la cartella \"Programma\" e fai doppio clic su RidimensionaImmagini.exe." % n,
-              "   Puoi anche spostare quella cartella dove vuoi (anche su una chiavetta USB).", ""]
-    n += 1
-    lines += ["%d. Se Windows mostra \"Windows ha protetto il PC\": clic su \"Ulteriori informazioni\" e poi su" % n,
-              "   \"Esegui comunque\". Succede perche' il programma non ha una firma digitale; e' normale.", ""]
-    if with_settings:
-        lines += ["IMPOSTAZIONI E PROFILI", "",
-                  "La cartella \"Impostazioni\" contiene impostazioni.json (profili e ultime scelte del PC di origine)."]
-        if with_bat:
-            lines += ["Installa.bat la copia da solo, se sul nuovo PC non ci sono gia' delle impostazioni."]
-        lines += ["Per importarla a mano, copiala nella cartella  %APPDATA%\\RidimensionaImmagini  del nuovo PC", ""]
-    lines += ["AGGIORNAMENTI", "",
-              "Il controllo degli aggiornamenti (menu Aiuto) funziona solo con internet. Le versioni nuove sono qui:",
-              GITHUB_URL + "/releases", "",
-              "PER TOGLIERE IL PROGRAMMA", "",
-              "Cancella la cartella del programma" + (" e il collegamento sul Desktop" if with_bat else "") +
-              ". Le impostazioni stanno in %APPDATA%\\RidimensionaImmagini.", "",
-              "Il programma e' gratuito (software libero, GNU AGPL v3). Autore: " + INFO_AUTHOR, GITHUB_URL, ""]
+    lines = ["Ridimensiona Immagini %s  -  pacchetto di installazione" % version,
+             "FREEWARE - software libero e gratuito, licenza GNU AGPL v3",
+             "Autore: %s" % INFO_AUTHOR, GITHUB_URL,
+             "=" * 55, "",
+             "Questo pacchetto e' stato creato dal programma (Aiuto > Crea pacchetto di installazione)",
+             "il %s. Contiene solo il programma: nessun dato personale di chi l'ha creato" % when,
+             "(profili, ultime scelte, impostazioni) - quelli restano sul suo PC.", "",
+             "COME INSTALLARE",
+             "1. Estrai tutto il contenuto di questo ZIP (tasto destro sullo ZIP > \"Estrai tutto...\").",
+             "2. Nella cartella estratta fai doppio clic su  INSTALLA.bat : copia il programma in",
+             "   C:\\Portable\\Ridimensiona Immagini e crea l'icona \"Ridimensiona Immagini\" sul Desktop",
+             "   e nel menu Start. Se in C:\\ non si puo' scrivere, usa la cartella dell'utente",
+             "   (%LOCALAPPDATA%\\Ridimensiona Immagini).",
+             "3. Non serve installare nient'altro e non servono i permessi di amministratore.", "",
+             "SE IL PROGRAMMA C'E' GIA'",
+             "- Se e' gia' in C:\\Portable\\Ridimensiona Immagini: INSTALLA.bat lo sostituisce con questa",
+             "  versione (e' un aggiornamento). Prima chiudi il programma.",
+             "- Se e' installato con il Setup (compare in \"App installate\"): INSTALLA.bat ti chiede se",
+             "  sostituirlo. Rispondendo S lo disinstalla da solo e installa questa versione. Le tue",
+             "  impostazioni e i tuoi profili restano.",
+             "- Se l'hai copiato a mano in un'altra cartella: INSTALLA.bat non lo vede. Cancella a mano",
+             "  la cartella vecchia.", "",
+             "INSTALLAZIONE A MANO (se INSTALLA.bat non si puo' usare)",
+             "Sposta la cartella \"Ridimensiona Immagini\" dove puoi scrivere (es. Documenti), non in",
+             "\"C:\\Programmi\", e fai doppio clic su  crea_collegamento.bat  al suo interno.",
+             "(Se non c'e', avvia direttamente \"%s\".)" % exe_name, ""]
+    if with_internal:
+        lines += ["IMPORTANTE: \"%s\" funziona solo insieme alla sottocartella \"_internal\"" % exe_name,
+                  "che gli sta accanto: sposta sempre l'intera cartella.", ""]
+    lines += ["SE COMPARE L'AVVISO BLU \"Windows ha protetto il PC\"",
+              "E' normale per i programmi gratuiti non ancora diffusi: clicca \"Ulteriori informazioni\"",
+              "e poi \"Esegui comunque\".", "",
+              "AGGIORNAMENTI"]
+    if updates_on:
+        lines += ["All'avvio il programma controlla da solo se ci sono versioni nuove (serve internet).",
+                  "Senza internet funziona lo stesso: semplicemente non si aggiorna da solo."]
+    else:
+        lines += ["Dal menu Aiuto > Controlla aggiornamenti (serve internet). Senza internet il programma",
+                  "funziona lo stesso: semplicemente non si aggiorna da solo."]
+    lines += ["Le versioni nuove sono anche qui: " + GITHUB_URL + "/releases", "",
+              "PER TOGLIERE IL PROGRAMMA",
+              "Cancella la cartella del programma e le due icone \"Ridimensiona Immagini\" (Desktop e",
+              "menu Start). Le impostazioni stanno in %APPDATA%\\RidimensionaImmagini.", "",
+              "Altre informazioni nel file LEGGIMI.txt (se presente) e nella guida del programma (tasto F1).",
+              ""]
     return "\r\n".join(lines)
 
 
-def make_install_package(dest, source, with_settings=True, with_bat=False, with_instructions=True,
-                         progress=None, stop=None):
+def package_files(source, skip=None):
+    """Elenco (percorso, nome relativo) dei file del programma da mettere nel pacchetto.
+    Esclusi i file temporanei e di registro, le cartelle __pycache__, i file che iniziano con ~,
+    il disinstallatore e lo zip stesso (skip)."""
+    kind, path = source
+    if kind == "file":
+        return [(path, os.path.basename(path))]
+    out = []
+    skip_n = os.path.normcase(os.path.abspath(skip)) if skip else None
+    for base, dirs, files in os.walk(path):
+        dirs[:] = [d for d in dirs if d != "__pycache__" and not d.startswith("~")]
+        rel = os.path.relpath(base, path)
+        for fn in files:
+            low = fn.lower()
+            if os.path.splitext(low)[1] in (".tmp", ".log", ".part", ".bak", ".lnk", ".parte") or fn.startswith("~"):
+                continue
+            if rel == "." and (low.startswith("unins") or low in ("crea_collegamento.bat", "versione.txt")):
+                continue
+            full = os.path.join(base, fn)
+            if skip_n and os.path.normcase(os.path.abspath(full)) == skip_n:
+                continue
+            out.append((full, fn if rel == "." else rel.replace(os.sep, "/") + "/" + fn))
+    return out
+
+
+def make_install_package(dest, source, updates_on=True, progress=None, stop=None):
     """Crea lo zip del pacchetto. source = ('file', exe) o ('cartella', cartella). progress(0..1); stop = threading.Event.
     Scrive prima un file .parte e poi lo rinomina, così un annullamento non lascia uno zip a metà.
-    Restituisce l'elenco dei file messi nello zip."""
+    Restituisce l'elenco dei nomi messi nello zip."""
     kind, path = source
-    root_name = "RidimensionaImmagini_%s" % re.sub(r"[^0-9A-Za-z.]+", "_", APP_VERSION).strip("_")
-    items = []                                   # (percorso su disco o testo, nome nello zip)
     if kind == "file":
-        items.append((path, "Programma/" + os.path.basename(path)))
+        exe_name = os.path.basename(path)
+    elif os.path.isfile(os.path.join(path, "RidimensionaImmagini.exe")):
+        exe_name = "RidimensionaImmagini.exe"
     else:
-        for base, dirs, files in os.walk(path):
-            rel = os.path.relpath(base, path)
-            for fn in files:
-                if rel == "." and fn.lower().startswith("unins"):
-                    continue                     # i file del disinstallatore non servono
-                name = fn if rel == "." else rel.replace(os.sep, "/") + "/" + fn
-                items.append((os.path.join(base, fn), "Programma/" + name))
-    settings_data = None
-    if with_settings:
-        try:
-            with open(config_path(), "rb") as f:
-                settings_data = f.read()
-        except OSError:
-            settings_data = None
-    texts = []
-    if settings_data is not None:
-        texts.append((settings_data, "Impostazioni/impostazioni.json"))
-    if with_bat:
-        texts.append((PACKAGE_BAT.replace("\r\n", "\n").replace("\n", "\r\n").encode("ascii"), "Installa.bat"))
-    if with_instructions:
-        body = package_instructions(APP_VERSION, with_bat, settings_data is not None, root_name)
-        texts.append((b"\xef\xbb\xbf" + body.encode("utf-8"), "ISTRUZIONI.txt"))
+        exe_name = os.path.basename(os.path.abspath(sys.executable))
+    items = [(p, PKG_FOLDER + "/" + n) for p, n in package_files(source, skip=dest)]
+    with_internal = kind == "cartella" and os.path.isdir(os.path.join(path, "_internal"))
+    texts = [
+        (package_bat(PKG_INSTALL_BAT, exe_name), "INSTALLA.bat"),
+        (b"\xef\xbb\xbf" + package_instructions(APP_VERSION, exe_name, with_internal, updates_on).encode("utf-8"),
+         PKG_ZIP_INSTRUCTIONS),
+        (package_bat(PKG_SHORTCUT_BAT, exe_name), PKG_FOLDER + "/crea_collegamento.bat"),
+        (APP_VERSION.encode("ascii", "replace") + b"\r\n", PKG_FOLDER + "/versione.txt"),
+    ]
     total = sum(os.path.getsize(p) for p, _ in items) + sum(len(d) for d, _ in texts) or 1
     done = 0
     tmp = dest + ".parte"
@@ -845,11 +992,11 @@ def make_install_package(dest, source, with_settings=True, with_bat=False, with_
             for data, name in texts:
                 if stop is not None and stop.is_set():
                     raise Cancelled()
-                zf.writestr(root_name + "/" + name, data)
+                zf.writestr(name, data)
                 names.append(name)
                 done += len(data)
             for src, name in items:
-                info = zipfile.ZipInfo.from_file(src, root_name + "/" + name)
+                info = zipfile.ZipInfo.from_file(src, name)
                 info.compress_type = zipfile.ZIP_DEFLATED
                 with open(src, "rb") as fin, zf.open(info, "w") as fout:
                     while True:
@@ -1493,15 +1640,16 @@ All'avvio il programma controlla su GitHub, in pochi secondi e senza bloccare il
 Dal menu "Aiuto" puoi anche:
 - Novità delle versioni: l'elenco delle novità di tutte le versioni.
 - Controlla aggiornamenti: controlla subito, in qualsiasi momento.
-- Crea pacchetto di installazione: crea uno zip con il programma (exe), le impostazioni e le istruzioni, per usarlo su un altro PC anche senza internet (vedi sotto).
+- Crea pacchetto di installazione: crea uno zip con il programma, INSTALLA.bat e le istruzioni, per installarlo su un altro PC anche senza internet (vedi sotto).
 - Controlla gli aggiornamenti all'avvio: togli la spunta per disattivare il controllo automatico.
 Per il controllo serve la connessione a Internet, ma non serve un account GitHub. Senza connessione il programma funziona normalmente e semplicemente non controlla.
 Se con "Controlla aggiornamenti" il controllo non riesce, il messaggio spiega il motivo: nessuna connessione, limite di controlli di GitHub (60 all'ora per ogni indirizzo Internet, condiviso da tutti i computer di un ufficio), antivirus o rete aziendale che bloccano il collegamento, proxy, tempo scaduto. In ogni caso puoi aprire la pagina delle versioni nel browser e scaricare a mano la versione più recente. Non viene inviato nessun dato personale né alcuna informazione sui tuoi file.
 Pacchetto per un altro PC (Aiuto > Crea pacchetto di installazione):
-- Crea un file zip con il programma, che contiene già tutto: sul nuovo PC non servono né internet né Python (serve Windows a 64 bit).
-- Puoi aggiungere le tue impostazioni e i tuoi profili, le istruzioni (ISTRUZIONI.txt) e Installa.bat, che installa da solo il programma e crea il collegamento sul Desktop.
-- Sul nuovo PC estrai lo zip in una cartella e segui ISTRUZIONI.txt. Se Windows mostra "Windows ha protetto il PC", scegli "Ulteriori informazioni" e "Esegui comunque": il programma non è firmato.
-- La voce funziona dal programma installato o dall'exe; se lo avvii da sorgente, ti spiega come ottenere l'exe.
+- Scegli dove salvare lo zip (di solito il Desktop): dentro ci sono la cartella del programma, INSTALLA.bat e "ISTRUZIONI - LEGGIMI PRIMA.txt". Il pacchetto contiene solo il programma: profili e impostazioni restano sul tuo PC.
+- Sul nuovo PC estrai lo zip e fai doppio clic su INSTALLA.bat: copia il programma in C:\\Portable\\Ridimensiona Immagini e crea l'icona sul Desktop e nel menu Start. Non serve installare nient'altro e non servono i permessi di amministratore.
+- Se il programma c'è già in C:\\Portable lo aggiorna; se è installato con il Setup, chiede se sostituirlo e lo disinstalla da solo (impostazioni e profili restano).
+- Se Windows mostra "Windows ha protetto il PC", scegli "Ulteriori informazioni" e "Esegui comunque": il programma non è firmato.
+- La voce funziona dal programma installato; se lo avvii da sorgente, te lo dice.
 Il programma installato si trova nella cartella personale (AppData\\Local\\Programs\\Ridimensiona Immagini): si disinstalla da "Impostazioni > App > App installate".
 
 # Formati supportati
@@ -2920,164 +3068,87 @@ class App:
         txt.focus_set()
 
     def show_package(self, source=None):
-        """Crea uno zip con il programma (exe), le impostazioni e le istruzioni, per usarlo su un altro PC anche offline."""
+        """Aiuto > Crea pacchetto di installazione: uno zip con il programma, INSTALLA.bat e le istruzioni, per
+        installarlo su un altro PC. Solo i file del programma: i dati personali stanno altrove e non vengono presi."""
         source = source or package_source()
         if source is None:
-            messagebox.showinfo(APP_NAME, "Il pacchetto si crea dal programma installato (RidimensionaImmagini.exe), "
-                                "che contiene tutto quello che serve anche su un PC senza internet.\n\n"
-                                "Stai usando il programma da sorgente: scarica l'exe dalla pagina delle versioni su GitHub.",
+            messagebox.showinfo("Crea pacchetto di installazione",
+                                "Questa funzione è disponibile nel programma installato (RidimensionaImmagini.exe).",
                                 parent=self.root)
             return
-        if getattr(self, "pkg_win", None) is not None:
-            try:
-                self.pkg_win.lift()
-                return
-            except tk.TclError:
-                self.pkg_win = None
-        win = tk.Toplevel(self.root)
-        self.pkg_win = win
-        win.title("Crea pacchetto di installazione")
-        win.transient(self.root)
-        win.resizable(False, False)
-        has_cfg = os.path.isfile(config_path())
-        v_set, v_bat, v_ins = tk.BooleanVar(value=has_cfg), tk.BooleanVar(value=False), tk.BooleanVar(value=True)
+        if getattr(self, "pkg_busy", False):
+            return
         desk = os.path.join(os.path.expanduser("~"), "Desktop")
         folder = desk if os.path.isdir(desk) else os.path.expanduser("~")
-        name = "RidimensionaImmagini_%s_pacchetto.zip" % re.sub(r"[^0-9A-Za-z.]+", "_", APP_VERSION).strip("_")
-        v_dest = tk.StringVar(value=os.path.join(folder, name))
-        pad = {"padx": 16}
-        ttk.Label(win, text="Un file zip con il programma e le istruzioni, da copiare su un altro PC.\n"
-                  "Il programma è completo: sul nuovo PC non servono internet né Python.",
-                  justify="left").pack(anchor="w", pady=(14, 8), **pad)
-        ttk.Checkbutton(win, text="Le mie impostazioni e i miei profili" + ("" if has_cfg else " (non ce ne sono ancora)"),
-                        variable=v_set, state="normal" if has_cfg else "disabled").pack(anchor="w", **pad)
-        ttk.Checkbutton(win, text="Le istruzioni (ISTRUZIONI.txt)", variable=v_ins).pack(anchor="w", **pad)
-        ttk.Checkbutton(win, text="Installa.bat: installa da solo e crea il collegamento sul Desktop", variable=v_bat).pack(
-            anchor="w", **pad)
-        ttk.Label(win, text="Salva come:").pack(anchor="w", pady=(10, 2), **pad)
-        row = ttk.Frame(win)
-        row.pack(fill="x", **pad)
-        ent = ttk.Entry(row, textvariable=v_dest, width=64)
-        ent.pack(side="left", fill="x", expand=True)
+        dest = filedialog.asksaveasfilename(parent=self.root, title="Salva il pacchetto di installazione",
+                                            defaultextension=".zip", filetypes=[("Archivio ZIP", "*.zip")],
+                                            initialdir=folder, initialfile=package_default_name())
+        if not dest:
+            return
+        self.make_package(os.path.normpath(dest), source)
 
-        def browse():
-            f = filedialog.asksaveasfilename(parent=win, defaultextension=".zip", filetypes=[("File zip", "*.zip")],
-                                             initialfile=os.path.basename(v_dest.get()),
-                                             initialdir=os.path.dirname(v_dest.get()) or folder)
-            if f:
-                v_dest.set(os.path.normpath(f))
-        ttk.Button(row, text="Sfoglia...", command=browse).pack(side="left", padx=(6, 0))
-        bar = ttk.Progressbar(win, maximum=100)
-        bar.pack(fill="x", pady=(12, 2), **pad)
-        status = tk.StringVar(value="")
-        ttk.Label(win, textvariable=status, wraplength=520, justify="left").pack(anchor="w", **pad)
-        bf = ttk.Frame(win)
-        bf.pack(anchor="e", pady=12, **pad)
-        b_go = ttk.Button(bf, text="Crea pacchetto")
-        b_stop = ttk.Button(bf, text="Ferma", state="disabled")
-        b_open = ttk.Button(bf, text="Apri cartella", state="disabled")
-        b_close = ttk.Button(bf, text="Chiudi", command=win.destroy)
-        for b in (b_go, b_stop, b_open, b_close):
-            b.pack(side="left", padx=4)
-        job = {"q": queue.Queue(), "stop": threading.Event(), "thread": None, "dest": ""}
+    def make_package(self, dest, source):
+        """Crea lo zip in secondo piano (il programma resta utilizzabile); alla fine dice dov'è e che cosa contiene."""
+        if not dest.lower().endswith(".zip"):
+            dest += ".zip"
+        if not os.path.isdir(os.path.dirname(dest) or "."):
+            messagebox.showerror("Crea pacchetto di installazione", "La cartella di destinazione non esiste.",
+                                 parent=self.root)
+            return
+        self.pkg_busy = True
+        self.pkg_dest = dest
+        q = queue.Queue()
+        updates_on = bool(self.cfg.get("check_on_start", True))
+        shown = self.status.get() if not self.running else None
+        if shown is not None:
+            self.status.set("Creo il pacchetto di installazione...")
+
+        def work():
+            try:
+                make_install_package(dest, source, updates_on, progress=lambda f: q.put(("p", f)))
+                q.put(("ok", None))
+            except Exception as e:
+                q.put(("err", e))
+        threading.Thread(target=work, daemon=True).start()
 
         def poll():
-            if not win.winfo_exists():
-                job["stop"].set()
-                return
             try:
                 while True:
-                    kind, val = job["q"].get_nowait()
+                    kind, val = q.get_nowait()
                     if kind == "p":
-                        bar["value"] = val * 100
+                        if shown is not None:
+                            self.status.set("Creo il pacchetto di installazione... %d%%" % int(val * 100))
+                        continue
+                    self.pkg_busy = False
+                    if shown is not None and not self.running:
+                        self.status.set(shown)
+                    if kind == "ok":
+                        mb = os.path.getsize(dest) / (1024.0 * 1024.0)
+                        self.pkg_result = ("ok", dest)
+                        if getattr(self, "pkg_quiet", False):
+                            return
+                        if messagebox.askyesno(
+                                "Crea pacchetto di installazione",
+                                "Pacchetto creato (%.1f MB):\n%s\n\nDentro ci sono la cartella del programma, INSTALLA.bat e "
+                                "\"%s\".\nCopia lo ZIP sull'altro PC, estrailo e fai doppio clic su INSTALLA.bat.\n\n"
+                                "Vuoi aprire la cartella?" % (mb, dest, PKG_ZIP_INSTRUCTIONS), parent=self.root):
+                            try:
+                                if os.name == "nt":
+                                    subprocess.Popen(["explorer", "/select,", os.path.normpath(dest)])
+                                else:
+                                    webbrowser.open(os.path.dirname(dest))
+                            except Exception:
+                                pass
                     else:
-                        b_go.configure(state="normal")
-                        b_stop.configure(state="disabled")
-                        b_close.configure(state="normal")
-                        if kind == "ok":
-                            bar["value"] = 100
-                            mb = os.path.getsize(job["dest"]) / (1024.0 * 1024.0)
-                            status.set("Fatto: %s (%.1f MB)." % (job["dest"], mb))
-                            b_open.configure(state="normal")
-                        elif kind == "stop":
-                            bar["value"] = 0
-                            status.set("Fermato: nessun file creato.")
-                        else:
-                            bar["value"] = 0
-                            status.set("Non sono riuscito a creare il pacchetto: %s" % val)
-                        return
+                        self.pkg_result = ("err", str(val))
+                        if not getattr(self, "pkg_quiet", False):
+                            messagebox.showerror("Crea pacchetto di installazione",
+                                                 "Non sono riuscito a creare il pacchetto: %s" % val, parent=self.root)
+                    return
             except queue.Empty:
                 pass
-            win.after(80, poll)
-
-        def go():
-            dest = v_dest.get().strip()
-            if not dest:
-                return
-            if not dest.lower().endswith(".zip"):
-                dest += ".zip"
-            if os.path.exists(dest):
-                a = messagebox.askyesnocancel(APP_NAME, "Il file esiste già:\n%s\n\nSì = lo sostituisco\nNo = tengo entrambi "
-                                              "(aggiungo _1)\nAnnulla = non faccio niente" % dest, parent=win)
-                if a is None:
-                    return
-                if a is False:
-                    base, ext = os.path.splitext(dest)
-                    n = 1
-                    while os.path.exists("%s_%d%s" % (base, n, ext)):
-                        n += 1
-                    dest = "%s_%d%s" % (base, n, ext)
-            if not os.path.isdir(os.path.dirname(dest) or "."):
-                status.set("La cartella di destinazione non esiste.")
-                return
-            job["dest"] = dest
-            job["stop"].clear()
-            bar["value"] = 0
-            status.set("Creo il pacchetto...")
-            b_go.configure(state="disabled")
-            b_stop.configure(state="normal")
-            b_open.configure(state="disabled")
-            opts = (v_set.get(), v_bat.get(), v_ins.get())
-
-            def work():
-                try:
-                    make_install_package(dest, source, opts[0], opts[1], opts[2],
-                                         progress=lambda f: job["q"].put(("p", f)), stop=job["stop"])
-                    job["q"].put(("ok", None))
-                except Cancelled:
-                    job["q"].put(("stop", None))
-                except Exception as e:
-                    job["q"].put(("err", e))
-            job["thread"] = threading.Thread(target=work, daemon=True)
-            job["thread"].start()
-            poll()
-
-        def open_folder():
-            d = os.path.dirname(job["dest"])
-            try:
-                if os.name == "nt":
-                    subprocess.Popen(["explorer", "/select,", os.path.normpath(job["dest"])])
-                else:
-                    webbrowser.open(d)
-            except Exception:
-                pass
-        b_go.configure(command=go)
-        b_stop.configure(command=job["stop"].set)
-        b_open.configure(command=open_folder)
-
-        def close():
-            job["stop"].set()
-            win.destroy()
-        win.protocol("WM_DELETE_WINDOW", close)
-        b_close.configure(command=close)
-        win.bind("<Escape>", lambda e: close())
-        win.update_idletasks()
-        x = self.root.winfo_rootx() + max(0, (self.root.winfo_width() - win.winfo_width()) // 2)
-        y = self.root.winfo_rooty() + 100
-        win.geometry("+%d+%d" % (x, y))
-        win.focus_set()
-        self.pkg_win_vars = (v_set, v_bat, v_ins, v_dest)   # per l'autoprova
-        self.pkg_go = go
+            self.root.after(100, poll)
+        poll()
 
     def show_changelog(self):
         if self.changelog_win is not None and self.changelog_win.winfo_exists():
@@ -5689,25 +5760,27 @@ def run_selftest(log_path):
                       and sprite[0].getbbox() is not None and fly[0].getbbox() is not None
                       and info_patch(ia, (0, 0, 120, 80), sprite, 1.0).size == (120, 80) and ib.hit(
                           sprite[1][0] + sprite[0].width // 2, sprite[1][1] + sprite[0].height // 2 - 10))
-            try:    # pacchetto di installazione: exe singolo, cartella, istruzioni, Installa.bat, annullamento
+            try:    # pacchetto di installazione: exe singolo, cartella, istruzioni, INSTALLA.bat, annullamento
                 with tempfile.TemporaryDirectory() as pk:
                     fake = os.path.join(pk, "RidimensionaImmagini.exe")
                     with open(fake, "wb") as fh:
                         fh.write(b"MZ" + os.urandom(2000))
                     zp = os.path.join(pk, "p.zip")
-                    make_install_package(zp, ("file", fake), False, True, True)
+                    make_install_package(zp, ("file", fake))
                     with zipfile.ZipFile(zp) as zf_test:     # chiuso subito: su Windows un file aperto non si cancella
                         zn = zf_test.namelist()
-                        bat = zf_test.read([n for n in zn if n.endswith("Installa.bat")][0])
+                        bat = zf_test.read("INSTALLA.bat")
+                        ist = zf_test.read(PKG_ZIP_INSTRUCTIONS).decode("utf-8-sig")
                     ev = threading.Event()
                     ev.set()
                     try:
-                        make_install_package(os.path.join(pk, "q.zip"), ("file", fake), False, False, False, stop=ev)
+                        make_install_package(os.path.join(pk, "q.zip"), ("file", fake), stop=ev)
                         cancelled = False
                     except Cancelled:
                         cancelled = not os.path.exists(os.path.join(pk, "q.zip")) and not os.path.exists(os.path.join(pk, "q.zip.parte"))
-                    flags = (len(zn) == 3, any(n.endswith("Programma/RidimensionaImmagini.exe") for n in zn), bat.isascii(),
-                             b"\r\n" in bat, cancelled, (package_source() is None) == (not getattr(sys, "frozen", False)))
+                    flags = (len(zn) == 5, PKG_FOLDER + "/RidimensionaImmagini.exe" in zn, bat.isascii(),
+                             b"\r\n" in bat, cancelled, "Python" not in ist and "C:\\Portable" in ist,
+                             (package_source() is None) == (not getattr(sys, "frozen", False)))
                     check("pacchetto di installazione", all(flags))
             except Exception:
                 check("pacchetto di installazione:\n" + traceback.format_exc(), False)

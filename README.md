@@ -15,8 +15,10 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 
 ### Su un altro PC, anche senza internet
 
-Dal programma: **Aiuto > Crea pacchetto di installazione...** crea uno zip con l'exe (che contiene già tutto: non servono né internet né Python),
-le tue impostazioni e i tuoi profili, le istruzioni e, se vuoi, `Installa.bat`, che installa da solo il programma e crea il collegamento sul Desktop.
+Dal programma: **Aiuto > Crea pacchetto di installazione...** salva uno zip con il programma, `INSTALLA.bat` e le istruzioni.
+Sul nuovo PC basta estrarlo e fare doppio clic su `INSTALLA.bat`: copia il programma in `C:\Portable\Ridimensiona Immagini` e crea l'icona sul Desktop
+e nel menu Start, senza permessi di amministratore. Se il programma c'è già lo aggiorna; se è installato con il Setup, chiede se sostituirlo.
+Il pacchetto non contiene i tuoi dati: profili e impostazioni restano sul tuo PC.
 
 ## Cosa fa
 
