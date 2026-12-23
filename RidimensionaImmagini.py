@@ -33,7 +33,7 @@ from tkinter import font as tkfont
 from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageOps, ImageTk, features
 
 APP_NAME = "Ridimensiona Immagini"
-APP_VERSION = "0.22.1 beta"
+APP_VERSION = "0.23 beta"
 AUTHOR_NAME = "Giovanni Orlando"
 
 # Come è stato creato il programma: compilato con Nuitka, impacchettato con PyInstaller, oppure script Python
@@ -108,6 +108,136 @@ def make_splash_image(scale=1.0):
     text(208, 118, "Versione " + APP_VERSION, False, 18, (85, 92, 104, 255))
     text(208, 156, "Caricamento in corso\u2026", False, 15, (160, 166, 176, 255))
     return big.resize((w, h), Image.LANCZOS).convert("RGB")
+
+# --- finestra Informazioni: tavola pastello (immagini e caratteri vengono dalle cartelle "info" e "font")
+INFO_W, INFO_H = 705, 507                       # dimensioni a 96 dpi; le immagini di partenza sono a grandezza doppia
+INFO_AUTHOR = "ORLANDO Giovanni"
+INFO_INK, INFO_PAPER = (0x5b, 0x4b, 0x63), (0xfb, 0xf1, 0xea)
+INFO_FADE = 0.16                                # quanto resta visibile il disegno quando l'uccellino è vivo
+INFO_CLICKS, INFO_CLICK_SECS = 5, 3.0           # clic sull'uccellino, da dare entro questo tempo
+# disegno dell'uccellino inciso nella tavola, in coordinate a grandezza doppia: scala, angolo in alto a sinistra,
+# punto dove poggiano le zampe
+INFO_BIRD_K, INFO_BIRD_POS, INFO_BIRD_FEET = 0.4525, (931.7, 199.7), (330, 645)
+
+
+def info_rgb_hex(c):
+    return "#%02x%02x%02x" % c
+
+
+def info_scale(widget):
+    """Scala della finestra Informazioni rispetto a 96 dpi (100%, 125%, 150%...), a passi di un quarto."""
+    try:
+        return max(1.0, round(widget.winfo_fpixels("1i") / 96.0 * 4) / 4)
+    except Exception:
+        return 1.0
+
+
+def info_font(name, px):
+    return ImageFont.truetype(resource_path("font/%s.ttf" % name), max(1, int(round(px))))
+
+
+def info_put_text(img, xy, t, name, px, fill, anchor="ls"):
+    """Scrive il testo in grande e lo riduce: le lettere restano ben spaziate anche a dimensioni piccole.
+    Restituisce il rettangolo delle lettere (come getbbox con la stessa ancora, in pixel dell'immagine)."""
+    k = 4
+    ft = info_font(name, px * k)
+    l, t0, r, b = ft.getbbox(t, anchor=anchor)
+    pad = 4
+    w, h = int((r - l) / k) + 2 * pad + 2, int((b - t0) / k) + 2 * pad + 2
+    ox = int(math.floor(xy[0] + l / k)) - pad          # angolo in alto a sinistra dell'area, nell'immagine
+    oy = int(math.floor(xy[1] + t0 / k)) - pad
+    mask = Image.new("L", (w * k, h * k), 0)
+    ImageDraw.Draw(mask).text(((xy[0] - ox) * k, (xy[1] - oy) * k), t, font=ft, fill=255, anchor=anchor)
+    mask = mask.resize((w, h), Image.LANCZOS)
+    img.paste(Image.new("RGB", (w, h), fill), (ox, oy), mask)
+    return (xy[0] + l / k, xy[1] + t0 / k, xy[0] + r / k, xy[1] + b / k)
+
+
+def build_info_art(s=1.0):
+    """Prepara le immagini della finestra Informazioni alla scala s: sfondo con scritte e pulsanti, disegno dell'uccellino
+    (con il livello dei rimandi, che resta sopra anche quando il disegno sbiadisce), aree dei clic e posatoi."""
+    f = s / 2.0                                   # dalle coordinate a grandezza doppia a quelle finali
+    W, H = int(round(INFO_W * s)), int(round(INFO_H * s))
+    bg2 = Image.open(resource_path("info/sfondo.png")).convert("RGB")
+    base = bg2.resize((W, H), Image.LANCZOS)
+    d = ImageDraw.Draw(base)
+    ink = INFO_INK
+    perches, links, buttons = [], [], {}
+
+    def text(x, top, t, name, size, fill=ink, underline=False, perch=True):
+        """Scrive t con il bordo superiore delle lettere a 'top' (coordinate doppie); restituisce il rettangolo."""
+        l, t0, r, b = info_font(name, size * f * 4).getbbox(t, anchor="ls")
+        base_y = top * f - t0 / 4.0                # linea di base: il bordo superiore delle lettere sta a 'top'
+        bl, _, br, bb = info_put_text(base, (x * f, base_y), t, name, size * f, fill)
+        box = (bl, top * f, br, bb)
+        if underline:
+            uy = base_y + 0.12 * size * f
+            d.line((bl, uy, br, uy), fill=fill, width=max(1, int(round(2 * f))))
+            box = (box[0], box[1], box[2], uy + 2 * f)
+        if perch:
+            perches.append((bl, br, top * f + 1.0))
+        return box
+
+    text(80, 87, APP_NAME, "Jost-Regular", 68)
+    text(80, 180, "versione %s" % APP_VERSION, "Jost-Regular", 34)
+    d.line((80 * f, 251 * f, 220 * f, 251 * f), fill=(214, 200, 206), width=max(1, int(round(2 * f))))
+    text(80, 298, "Ridimensionamento di immagini in serie,", "Jost-Regular", 34)
+    text(80, 346, "per dimensioni in pixel o per peso.", "Jost-Regular", 34, perch=False)
+    text(80, 417, "Freeware: software libero (GNU AGPL v3)", "Jost-Medium", 34)
+    text(80, 500, INFO_AUTHOR, "Jost-Medium", 34)
+    for top, label, url in ((553, "Pagina del progetto su GitHub", GITHUB_URL),
+                            (601, "Segnala un problema o un suggerimento", GITHUB_URL + "/issues/new")):
+        links.append((text(80, top, label, "Jost-Regular", 30, underline=True), url))
+    text(80, 693, "Componenti di terze parti: Pillow, pillow-heif, tkinterdnd2.", "Jost-Regular", 26)
+
+    # pulsanti a pillola, disegnati in grande e ridotti per avere bordi lisci
+    k = 4
+    for key, (x0, y0, x1, y1), label, filled in (("update", (764, 888, 1164, 964), "Controlla aggiornamenti", False),
+                                                  ("ok", (1188, 888, 1336, 964), "OK", True)):
+        bw, bh = int(round((x1 - x0) * f)), int(round((y1 - y0) * f))
+        layer = Image.new("RGBA", (bw * k, bh * k), (0, 0, 0, 0))
+        ld = ImageDraw.Draw(layer)
+        line = max(2, int(round(3 * f * k)))
+        ld.rounded_rectangle((0, 0, bw * k - 1, bh * k - 1), radius=bh * k // 2,
+                             fill=ink + (255,) if filled else INFO_PAPER + (255,), outline=ink + (255,), width=line)
+        layer = layer.resize((bw, bh), Image.LANCZOS)
+        px, py = int(round(x0 * f)), int(round(y0 * f))
+        base.paste(layer, (px, py), layer)
+        info_put_text(base, (px + bw / 2.0, py + bh / 2.0), label, "Jost-Medium", 30 * f,
+                      INFO_PAPER if filled else ink, anchor="mm")
+        buttons[key] = (px, py, px + bw, py + bh)
+
+    # uccellino inciso: disegno a parte, per poterlo far sbiadire; i rimandi (linee e puntini) restano sopra
+    bird = Image.open(resource_path("info/uccellino_inciso.png")).convert("RGBA")
+    bk = INFO_BIRD_K * f
+    bird = bird.resize((max(1, int(round(bird.width * bk))), max(1, int(round(bird.height * bk)))), Image.LANCZOS)
+    bx, by = int(round(INFO_BIRD_POS[0] * f)), int(round(INFO_BIRD_POS[1] * f))
+    pad = int(round(6 * f))
+    region = (bx - pad, by - pad, bx + bird.width + pad, by + bird.height + pad)
+    art = Image.new("RGBA", (region[2] - region[0], region[3] - region[1]), (0, 0, 0, 0))
+    art.paste(bird, (pad, pad), bird)
+    red = base.crop(region).getchannel(0).point(lambda v: max(0, min(255, int((190 - v) * 255 / 90))))
+    leaders = Image.new("RGBA", art.size, ink + (255,))
+    leaders.putalpha(red)
+    mask = art.getchannel("A").filter(ImageFilter.MaxFilter(5 if s < 1.5 else 7))
+    return {"size": (W, H), "base": base, "region": region, "art": art, "leaders": leaders, "mask": mask,
+            "perches": perches, "links": links, "buttons": buttons,
+            "feet": (INFO_BIRD_POS[0] * f + INFO_BIRD_FEET[0] * bk,
+                     INFO_BIRD_POS[1] * f + INFO_BIRD_FEET[1] * bk)}
+
+
+def info_frame(art, alpha):
+    """La parte della tavola con il disegno dell'uccellino: alpha=1 pieno, poco sopra 0 quasi sparito."""
+    x0, y0, x1, y1 = art["region"]
+    out = art["base"].crop(art["region"]).convert("RGBA")
+    layer = art["art"]
+    if alpha < 1.0:
+        layer = layer.copy()
+        layer.putalpha(layer.getchannel("A").point(lambda v: int(v * alpha)))
+    out.alpha_composite(layer)
+    out.alpha_composite(art["leaders"])
+    return out.convert("RGB")
+
 
 
 def show_splash():
@@ -218,7 +348,11 @@ SETUP_ASSET = "RidimensionaImmagini_Setup.exe"
 
 # Novità delle versioni, dalla più recente. La sezione della versione corrente viene usata
 # anche come descrizione della versione pubblicata su GitHub.
-CHANGELOG = """## 0.22.1 beta - 22 dicembre 2026
+CHANGELOG = """## 0.23 beta - 23 dicembre 2026
+- Nuova finestra Informazioni: una tavola pastello con l'uccellino inciso, i caratteri Jost ed EB Garamond e la nuova riga "Freeware: software libero (GNU AGPL v3)". Resta pastello anche con il tema scuro e si adatta agli schermi al 125% e al 150%.
+- L'uccellino all'apertura è fermo nel disegno: con 5 clic su di lui (entro 3 secondi) si risveglia, vola e ti raggiunge dove clicchi. Mentre lo colpisci si ferma in volo; con altri 5 clic torna nel disegno. La frase che spiegava i clic è stata tolta.
+
+## 0.22.1 beta - 22 dicembre 2026
 - Dati della foto e dati GPS ora si scelgono separatamente: "Elimina i dati della foto (data di scatto, fotocamera)" ed "Elimina i dati GPS", entrambi spuntati di base, come prima. Si può quindi tenere il GPS e togliere il resto, o il contrario.
 - "Salta le immagini già a posto" è sempre selezionabile. Se non c'è nulla da modificare, il lavoro lo dice e non crea copie inutili. Un'immagine con dati da eliminare viene comunque rielaborata.
 - Le impostazioni e i profili salvati prima si convertono da soli.
@@ -2742,62 +2876,116 @@ class App:
         win.title("Informazioni su %s" % APP_NAME)
         win.resizable(False, False)
         win.transient(self.root)
-        W, H = 680, 470
-        cv = tk.Canvas(win, width=W, height=H, bg=win.cget("bg"), highlightthickness=0)
+        win.configure(bg=info_rgb_hex(INFO_PAPER))
+        sc = info_scale(win)
+        art = build_info_art(sc)
+        W, H = art["size"]
+        cv = tk.Canvas(win, width=W, height=H, bg=info_rgb_hex(INFO_PAPER), highlightthickness=0, bd=0)
         cv.pack()
-        texts = []
+        win._photos = {}                      # le immagini restano vive finché la finestra è aperta
+        win._photos["base"] = ImageTk.PhotoImage(art["base"], master=win)
+        cv.create_image(0, 0, image=win._photos["base"], anchor="nw")
+        rx, ry = art["region"][0], art["region"][1]
+        frames = {}
 
-        def label(y, text, font, fill=None):
-            item = cv.create_text(W / 2, y, text=text, font=font, fill=fill or P("about_fg"), justify="center", anchor="n")
-            texts.append(item)
-            return item
+        def frame(level):
+            if level not in frames:
+                frames[level] = ImageTk.PhotoImage(info_frame(art, level / 20.0), master=win)
+            return frames[level]
+        pic = cv.create_image(rx, ry, image=frame(20), anchor="nw")
+        hx, hy = art["feet"]
+        bird = Bird(cv, art["perches"], (W, H), scale=sc)
+        bird.set_visible(False)
+        st = {"mode": "asleep", "alpha": 1.0, "to": 1.0, "level": 20, "clicks": [], "last": time.perf_counter()}
+        self.about_state = st                 # per l'autoprova
+        self.about_bird = bird
 
-        label(46, APP_NAME, ("Segoe UI", 20, "bold"))
-        label(90, "Versione %s" % APP_VERSION, ("Segoe UI", 10))
-        label(134, "Ridimensionamento di immagini in serie,\nper dimensioni in pixel o per peso.", ("Segoe UI", 11))
-        cv.create_line(150, 216, W - 150, 216, fill=P("about_line"))
-        label(238, AUTHOR_NAME, ("Segoe UI", 11, "bold"))
-        for y, text, url in ((284, "Pagina del progetto su GitHub", GITHUB_URL),
-                             (318, "Segnala un problema o un suggerimento", GITHUB_URL + "/issues/new")):
-            item = label(y, text, ("Segoe UI", 10, "underline"), P("about_link"))
-            cv.tag_bind(item, "<Button-1>", lambda e, u=url: webbrowser.open(u))
-            cv.tag_bind(item, "<Enter>", lambda e: cv.configure(cursor="hand2"))
-            cv.tag_bind(item, "<Leave>", lambda e: cv.configure(cursor=""))
-        bf = ttk.Frame(cv)
-        ttk.Button(bf, text="Controlla aggiornamenti", command=lambda: self.check_updates(True)).pack(side="left")
-        ttk.Button(bf, text="OK", width=10, command=win.destroy).pack(side="left", padx=(8, 0))
-        cv.create_window(W / 2, H - 46, window=bf)
-        cv.create_text(W / 2, H - 14, text="Clicca in un punto della finestra: l'uccellino ti raggiunge.",
-                       font=("Segoe UI", 8), fill=P("about_small"))
+        def inside(box, x, y):
+            return box[0] <= x <= box[2] and box[1] <= y <= box[3]
 
-        win.update_idletasks()
-        perches = []
-        for item in texts:  # le zampe poggiano sul bordo superiore delle lettere (maiuscole e aste), senza spazio
-            x0, y0, x1, _ = cv.bbox(item)
-            fnt = tkfont.Font(root=win, font=cv.itemcget(item, "font"))
-            size = fnt.actual("size")
-            px = -size if size < 0 else size * win.winfo_fpixels("1i") / 72
-            perches.append((x0, x1, y0 + fnt.metrics("ascent") - 0.67 * px))
-        bird = Bird(cv, perches, (W, H))
-        state = {"last": time.perf_counter()}
+        def over_asleep(x, y):
+            mx, my = x - rx, y - ry
+            m = art["mask"]
+            return 0 <= mx < m.width and 0 <= my < m.height and m.getpixel((int(mx), int(my))) > 40
+
+        def release(now):
+            st["clicks"] = []
+            bird.hold = False
 
         def tick():
             if not win.winfo_exists():
                 return
             now = time.perf_counter()
-            bird.update(now - state["last"])
-            state["last"] = now
-            bird.draw()
+            dt = now - st["last"]
+            st["last"] = now
+            if st["clicks"] and now - st["clicks"][0] > INFO_CLICK_SECS:
+                release(now)                  # i 5 clic non sono arrivati in tempo: si riparte da zero
+            if st["mode"] in ("awake", "returning"):
+                bird.update(dt)
+                bird.draw()
+                if st["mode"] == "returning" and bird.home_done:
+                    bird.set_visible(False)
+                    st["mode"], st["to"] = "asleep", 1.0
+            if st["alpha"] != st["to"]:
+                step = (1.0 - INFO_FADE) / 0.6 * dt
+                st["alpha"] = min(st["to"], st["alpha"] + step) if st["to"] > st["alpha"] else max(st["to"], st["alpha"] - step)
+                level = int(round(st["alpha"] * 20))
+                if level != st["level"]:
+                    st["level"] = level
+                    cv.itemconfigure(pic, image=frame(level))
             win.after(15, tick)
 
         def on_click(e):
-            hit = cv.find_withtag("current")
-            if hit and hit[0] in texts and "underline" in str(cv.itemcget(hit[0], "font")):
-                return  # collegamento: apre la pagina, l'uccellino resta dov'è
-            bird.call_to(e.x, e.y)
+            x, y = e.x, e.y
+            mode = st["mode"]
+            on_bird = mode == "awake" and bird.visible and bird.hit(x, y)   # l'uccellino vivo sta sopra a tutto
+            if on_bird:
+                pass
+            elif inside(art["buttons"]["update"], x, y):
+                self.check_updates(True)
+                return
+            if not on_bird and inside(art["buttons"]["ok"], x, y):
+                win.destroy()
+                return
+            if not on_bird:
+                for box, url in art["links"]:
+                    if inside(box, x, y):
+                        webbrowser.open(url)  # un collegamento non muove l'uccellino e non conta
+                        return
+            now = time.perf_counter()
+            if mode == "returning":
+                return
+            if not on_bird:
+                on_bird = over_asleep(x, y) if mode == "asleep" else False
+            if not on_bird:
+                if mode == "awake":           # un clic altrove: l'uccellino lo raggiunge
+                    release(now)
+                    bird.call_to(x, y)
+                return
+            if not st["clicks"] or now - st["clicks"][0] > INFO_CLICK_SECS:
+                st["clicks"] = [now]
+            else:
+                st["clicks"].append(now)
+            if mode == "awake":
+                bird.hold = True              # si ferma in volo mentre si contano i clic
+            if len(st["clicks"]) >= INFO_CLICKS:
+                release(now)
+                if mode == "asleep":
+                    bird.wake(hx, hy)
+                    bird.set_visible(True)
+                    st["mode"], st["to"] = "awake", INFO_FADE
+                else:
+                    bird.go_home(hx, hy)
+                    st["mode"] = "returning"
+
+        def on_move(e):
+            hand = any(inside(b, e.x, e.y) for b in art["buttons"].values()) or any(inside(b, e.x, e.y) for b, _ in art["links"])
+            cv.configure(cursor="hand2" if hand else "")
         cv.bind("<Button-1>", on_click)
+        cv.bind("<Motion>", on_move)
         win.bind("<Escape>", lambda e: win.destroy())
         win.bind("<Return>", lambda e: win.destroy())
+        win.update_idletasks()
         x = self.root.winfo_rootx() + (self.root.winfo_width() - W) // 2
         y = self.root.winfo_rooty() + (self.root.winfo_height() - H) // 3
         win.geometry("+%d+%d" % (max(0, x), max(0, y)))
@@ -3736,8 +3924,12 @@ class Bird:
     FOLDED = [(-1, -14.5), (-8, -14.5), (-15.5, -10.5), (-10, -7.8), (-2, -9.5)]
     SHOULDER = (-1, -14.5)
 
-    def __init__(self, canvas, perches, size, rng=None):
+    def __init__(self, canvas, perches, size, rng=None, scale=1.0):
         self.cv = canvas
+        self.SIZE = Bird.SIZE * scale          # il disegno cresce con la scala dello schermo
+        self.hold = False                      # True: resta fermo in volo (mentre si contano i clic)
+        self.visible = True
+        self.home_done = False                 # arrivato al suo posto dopo go_home()
         self.perches = list(perches)           # (x sinistra, x destra, y del bordo superiore) di ogni scritta
         self.w, self.h = size
         self.rng = rng or random.Random()
@@ -3822,6 +4014,8 @@ class Bird:
         return pts
 
     def draw(self):
+        if not self.visible:
+            return
         cv, it = self.cv, self.items
         bx, by = self.x, self.y + self.bob
         wing = self._wing(self.phase, self.SHOULDER, 19.0, self.fold)
@@ -3887,6 +4081,40 @@ class Bird:
         self.route = [self._via(*p), p]
         self.after = "perch"
 
+    def set_visible(self, on):
+        self.visible = on
+        for item in self.items.values():
+            self.cv.itemconfigure(item, state="normal" if on else "hidden")
+
+    def hit(self, x, y):
+        """True se il punto (x, y) cade sul corpo dell'uccellino."""
+        m = 8 * self.SIZE / 1.3
+        return (abs(x - self.x) <= 24 * self.SIZE + m and self.y - 28 * self.SIZE - m <= y <= self.y + 5 * self.SIZE + m)
+
+    def wake(self, x, y):
+        """Si risveglia dal disegno: parte dal punto (x, y) con le zampe a terra e va a posarsi su una scritta."""
+        self.x, self.y, self.vx, self.vy = x, y, 0.0, 0.0
+        self.face = self.face_to = -1.0
+        self.legs, self.fold, self.squash, self.pitch = 1.0, 1.0, 1.0, 0.0
+        self.hold = False
+        self.home_done = False
+        self.last_perch = None
+        self.state, self.t = "perched", 0.0
+        self._plan_perch()
+        self._take_off()
+
+    def go_home(self, x, y):
+        """Torna al suo posto nel disegno: vola fino a (x, y); l'arrivo si vede da home_done."""
+        self.hold = False
+        self.home_done = False
+        far = math.hypot(x - self.x, y - self.y) > 120
+        self.route = [self._via(x, y), (x, y)] if far else [(x, y)]
+        self.after = "home"
+        if self.state in ("perched", "landing"):
+            self._take_off()
+        else:
+            self.state, self.t = "fly", 0.0
+
     def call_to(self, x, y):
         """Un clic: l'uccellino vola in quel punto, ci resta in aria 5 secondi, poi si posa altrove."""
         x, y = min(max(x, 26), self.w - 26), min(max(y, 36), self.h - 40)
@@ -3930,9 +4158,26 @@ class Bird:
     def _pitch_to(self, target, dt, rate=6.0):
         self.pitch += (target - self.pitch) * min(1.0, rate * dt)
 
+    def _update_hover(self, dt):
+        """Fermo in volo sul posto (si frena e batte le ali) finché dura il conteggio dei clic."""
+        k = max(0.0, 1.0 - 9.0 * dt)
+        self.vx *= k
+        self.vy *= k
+        self.x += self.vx * dt
+        self.y += self.vy * dt
+        self._flap(dt, 14.0, 0.0)
+        self.bob += (-2.0 * math.sin(self.phase * 0.5) - self.bob) * min(1.0, 12 * dt)
+        self._pitch_to(0.35, dt)
+        self._turn(dt)
+        self.legs += (0.0 - self.legs) * min(1.0, 8 * dt)
+        self.squash += (1.0 - self.squash) * min(1.0, 14 * dt)
+
     def update(self, dt):
         dt = min(dt, 0.05)
         self.clock += dt
+        if self.hold and self.state in ("takeoff", "fly", "air"):
+            self._update_hover(dt)
+            return
         self.t += dt
         st = self.state
         if st == "perched":
@@ -4023,6 +4268,9 @@ class Bird:
             return
         if self.after == "perch" and d < 85:
             self.state, self.t = "landing", 0.0
+        elif self.after == "home" and d < 10:
+            self.home_done = True
+            self.vx = self.vy = 0.0
         elif self.after == "air" and d < 14:
             self.state, self.t = "air", 0.0
             self.timer = self.AIR_TIME
@@ -4988,8 +5236,34 @@ def run_selftest(log_path):
                 bird.draw()
                 seen.add(bird.state)
                 bounds = bounds and -80 < bird.x < 760 and -60 < bird.y < 540
-            r.destroy()
             check("uccellino: stati %s" % ", ".join(sorted(seen)), bounds and {"perched", "fly", "landing", "air"} <= seen)
+            # finestra Informazioni: immagini e caratteri alle scale 100%, 125% e 150%; risveglio, fermo in volo, ritorno
+            for sc in (1.0, 1.25, 1.5):
+                ia = build_info_art(sc)
+                check("finestra Informazioni a scala %s" % sc, ia["size"] == (round(INFO_W * sc), round(INFO_H * sc))
+                      and len(ia["perches"]) == 8 and set(ia["buttons"]) == {"update", "ok"} and len(ia["links"]) == 2
+                      and info_frame(ia, INFO_FADE).size == ia["art"].size)
+            b2 = Bird(c, ia["perches"], ia["size"], random.Random(2), scale=1.5)
+            b2.set_visible(False)
+            b2.wake(*ia["feet"])
+            b2.set_visible(True)
+            for _ in range(14):
+                b2.update(0.04)
+            b2.hold = True
+            for _ in range(20):                    # il tempo di frenare
+                b2.update(0.04)
+            hx0, hy0, st0 = b2.x, b2.y, b2.state
+            for _ in range(60):
+                b2.update(0.04)
+            still = (st0 in ("takeoff", "fly", "air") and b2.state == st0 and math.hypot(b2.x - hx0, b2.y - hy0) < 4
+                     and b2.hit(b2.x, b2.y - 10))
+            b2.go_home(*ia["feet"])
+            for _ in range(400):
+                b2.update(0.04)
+                if b2.home_done:
+                    break
+            check("uccellino: risveglio, fermo in volo e ritorno", still and b2.home_done)
+            r.destroy()
         except Exception as e:
             check("anteprima e uccellino (Tk): %s" % e, False)
         small = img.resize((64, 48))

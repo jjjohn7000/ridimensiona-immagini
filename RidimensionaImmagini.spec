@@ -8,7 +8,7 @@ from PyInstaller.utils.hooks import collect_all
 
 ONEFILE = os.environ.get("RI_ONEFILE") == "1"
 
-datas, binaries, hiddenimports = [("RidimensionaImmagini.ico", "."), ("icona.png", ".")], [], ["PIL.ImageTk", "PIL._imagingtk", "PIL._tkinter_finder"]
+datas, binaries, hiddenimports = [("RidimensionaImmagini.ico", "."), ("icona.png", "."), ("font", "font"), ("info", "info")], [], ["PIL.ImageTk", "PIL._imagingtk", "PIL._tkinter_finder"]
 for pkg in ("tkinterdnd2", "pillow_heif"):
     d, b, h = collect_all(pkg)
     datas += d

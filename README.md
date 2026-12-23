@@ -57,3 +57,6 @@ esegue la prova automatica (`RidimensionaImmagini.exe --autotest risultato.txt`)
 Copyright © 2026 Giovanni Orlando — distribuito con licenza [GNU AGPL-3.0](LICENSE).
 Il programma usa [Pillow](https://python-pillow.org/), [pillow-heif](https://github.com/bigcat88/pillow_heif)
 e [tkinterdnd2](https://github.com/Eliav2/tkinterdnd2).
+La finestra Informazioni usa i caratteri [Jost](https://github.com/indestructible-type/Jost) ed
+[EB Garamond](https://github.com/octaviopardo/EBGaramond12), con licenza SIL Open Font License 1.1
+(i testi delle licenze sono nella cartella `font`).
