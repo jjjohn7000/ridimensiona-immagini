@@ -13,6 +13,11 @@ Il programma controlla da solo, all'avvio, se è disponibile una versione più r
 > Al primo avvio Windows potrebbe mostrare l'avviso *"Windows ha protetto il PC"*, perché il programma non è
 > firmato digitalmente: scegli **Ulteriori informazioni → Esegui comunque**.
 
+### Su un altro PC, anche senza internet
+
+Dal programma: **Aiuto > Crea pacchetto di installazione...** crea uno zip con l'exe (che contiene già tutto: non servono né internet né Python),
+le tue impostazioni e i tuoi profili, le istruzioni e, se vuoi, `Installa.bat`, che installa da solo il programma e crea il collegamento sul Desktop.
+
 ## Cosa fa
 
 - **Un solo elenco per immagini e cartelle** (anche mescolate e trascinate), con le sottocartelle e la struttura delle cartelle mantenuta.
